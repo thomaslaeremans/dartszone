@@ -37,7 +37,7 @@ export default function DartBoardLandscape({ onThrowComplete, currentPlayer, pla
             </div>
             <div className='flex justify-between w-full mb-2'>
               <p className='text-black font-medium text-xl'>Darts thrown</p>
-              <p className='text-white font-medium text-2xl'>0</p>
+              <p className='text-white font-medium text-2xl font-bebas'>0</p>
             </div>
           </div>
           <div className="flex-1 bg-[#ff9721] p-8 rounded-br-xl rounded-tr-xl">

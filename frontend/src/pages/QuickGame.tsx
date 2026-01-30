@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Target, Users, Play, ArrowLeft } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import GamePlay from '@/components/GamePlay';
 
 type GameMode = 'classic' | 'cricket';
@@ -11,6 +12,7 @@ type ClassicScore = '170' | '301' | '501' | '701';
 type LegsMode = 'best-of' | 'first-to';
 
 export default function QuickGame() {
+  const {user} = useAuth();
   const [step, setStep] = useState<'mode' | 'setup' | 'playing'>('mode');
   const [gameMode, setGameMode] = useState<GameMode>('classic');
   const [classicScore, setClassicScore] = useState<ClassicScore>('501');
@@ -200,7 +202,7 @@ export default function QuickGame() {
                 <Input
                   id="player-name"
                   placeholder="Voer je naam in"
-                  value={playerName}
+                  value={user?.name || playerName}
                   onChange={(e) => setPlayerName(e.target.value)}
                 />
               </div>

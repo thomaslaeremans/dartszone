@@ -2,9 +2,12 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ProtectedRoute from './components/ProtectedRoute';
-// Import your other pages here
-// import Dashboard from './pages/Dashboard';
-// import QuickGame from './pages/QuickGame';
+import DashboardLayout from './layouts/DashboardLayout';
+import Dashboard from './pages/Dashboard';
+import QuickGame from './pages/QuickGame';
+import Statistics from './pages/Statistics';
+import Tournaments from './pages/Tournaments';
+import Profile from './pages/Profile';
 
 function App() {
   return (
@@ -14,15 +17,20 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
 
-        {/* Protected routes */}
+        {/* Protected routes with DashboardLayout */}
         <Route 
-          path="/dashboard" 
           element={
             <ProtectedRoute>
-              <div>Dashboard (maak deze page nog)</div>
+              <DashboardLayout />
             </ProtectedRoute>
-          } 
-        />
+          }
+        >
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/quick-game" element={<QuickGame />} />
+          <Route path="/statistics" element={<Statistics />} />
+          <Route path="/tournaments" element={<Tournaments />} />
+          <Route path="/profile" element={<Profile />} />
+        </Route>
 
         {/* Redirect root to dashboard or login */}
         <Route 
