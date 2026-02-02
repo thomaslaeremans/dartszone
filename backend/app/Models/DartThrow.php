@@ -2,15 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class DartThrow extends Model
 {
-    use HasFactory;
-
-    protected $table = 'throws';
-
     protected $fillable = [
         'game_id',
         'user_id',
@@ -29,7 +24,6 @@ class DartThrow extends Model
         'is_checkout' => 'boolean',
     ];
 
-    // Relationships
     public function game()
     {
         return $this->belongsTo(Game::class);

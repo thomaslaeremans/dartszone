@@ -7,6 +7,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  avatar?: string;
   email_verified_at?: string;
   created_at: string;
   updated_at: string;
@@ -62,7 +63,14 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    console.log('🔴 API Error:', {
+      status: error.response?.status,
+      url: error.config?.url,
+      data: error.response?.data
+    });
+    
     if (error.response?.status === 401) {
+      console.log('🔴 401 Unauthorized - Clearing localStorage and redirecting');
       // Token expired or invalid
       localStorage.removeItem('token');
       localStorage.removeItem('user');

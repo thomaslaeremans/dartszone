@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/ui/toaster";
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -8,6 +9,7 @@ import QuickGame from './pages/QuickGame';
 import Statistics from './pages/Statistics';
 import Tournaments from './pages/Tournaments';
 import Profile from './pages/Profile';
+import Settings from "./pages/Settings";
 
 function App() {
   return (
@@ -30,6 +32,7 @@ function App() {
           <Route path="/statistics" element={<Statistics />} />
           <Route path="/tournaments" element={<Tournaments />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/settings" element={<Settings />} />
         </Route>
 
         {/* Redirect root to dashboard or login */}
@@ -45,6 +48,7 @@ function App() {
         {/* 404 - Not Found */}
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
+      <Toaster />
     </Router>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -12,7 +12,7 @@ type ClassicScore = '170' | '301' | '501' | '701';
 type LegsMode = 'best-of' | 'first-to';
 
 export default function QuickGame() {
-  const {user} = useAuth();
+  const { user } = useAuth();
   const [step, setStep] = useState<'mode' | 'setup' | 'playing'>('mode');
   const [gameMode, setGameMode] = useState<GameMode>('classic');
   const [classicScore, setClassicScore] = useState<ClassicScore>('501');
@@ -20,6 +20,13 @@ export default function QuickGame() {
   const [legsMode, setLegsMode] = useState<LegsMode>('best-of');
   const [playerName, setPlayerName] = useState('');
   const [opponentName, setOpponentName] = useState('Computer');
+
+  // Update playerName when user loads
+  useEffect(() => {
+    if (user?.name) {
+      setPlayerName(user.name);
+    }
+  }, [user]);
 
   const handleStartGame = () => {
     if (!playerName.trim()) {
@@ -31,7 +38,7 @@ export default function QuickGame() {
 
   const handleExitGame = () => {
     setStep('mode');
-    setPlayerName('');
+    setPlayerName(user?.name || '');
     setOpponentName('Computer');
   };
 
@@ -46,7 +53,7 @@ export default function QuickGame() {
   // Step 1: Mode Selection
   if (step === 'mode') {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-full mx-auto p-6">
         <div className="mb-6">
           <h1 className="text-3xl font-bold flex items-center gap-2">
             <Target className="h-8 w-8" />
@@ -59,7 +66,7 @@ export default function QuickGame() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Klassiek Mode */}
-          <Card 
+          <Card
             className="cursor-pointer bg-backgroundMuted hover:border-primary transition-colors"
             onClick={() => handleSelectMode('classic')}
           >
@@ -77,7 +84,7 @@ export default function QuickGame() {
           </Card>
 
           {/* Cricket Mode */}
-          <Card 
+          <Card
             className="cursor-pointer bg-backgroundMuted hover:border-primary transition-colors"
             onClick={() => handleSelectMode('cricket')}
           >
@@ -101,10 +108,10 @@ export default function QuickGame() {
   // Step 2: Setup (Score + Players)
   if (step === 'setup') {
     return (
-      <div className="max-w-2xl mx-auto">
+      <div className="max-w-full mx-auto p-6">
         <div className="mb-6">
-          <Button 
-            variant="ghost" 
+          <Button
+            variant="ghost"
             onClick={() => setStep('mode')}
             className="mb-4"
           >
@@ -150,42 +157,47 @@ export default function QuickGame() {
                 {/* Legs Configuration */}
                 <div className="space-y-3">
                   <Label className="text-base font-semibold">Legs</Label>
-                  
+
                   {/* Best of / First to buttons */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      variant={legsMode === 'best-of' ? 'default' : 'outline'}
-                      onClick={() => setLegsMode('best-of')}
-                      className="h-12"
-                    >
-                      Best of
-                    </Button>
-                    <Button
-                      variant={legsMode === 'first-to' ? 'default' : 'outline'}
-                      onClick={() => setLegsMode('first-to')}
-                      className="h-12"
-                    >
-                      First to
-                    </Button>
+                  <div className='flex w-full gap-4 h-[104px]'>
+                    <div className="flex flex-col gap-2 w-full">
+                      <Button
+                        variant={legsMode === 'best-of' ? 'default' : 'outline'}
+                        onClick={() => setLegsMode('best-of')}
+                        className="h-12 flex-1"
+                      >
+                        Best of
+                      </Button>
+                      <Button
+                        variant={legsMode === 'first-to' ? 'default' : 'outline'}
+                        onClick={() => setLegsMode('first-to')}
+                        className="h-12 flex-1"
+                      >
+                        First to
+                      </Button>
+                    </div>
+
+                    {/* Number input */}
+                    <div className="w-full flex items-center justify-center bg-background border rounded-md">
+                      <input
+                        type="number"
+                        min="1"
+                        max="99"
+                        value={legsNumber}
+                        onChange={(e) => setLegsNumber(Math.max(1, parseInt(e.target.value) || 1))}
+                        className="text-center font-bold font-bebas w-full h-full bg-transparent border-0 outline-none focus:outline-none focus:ring-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        style={{ fontSize: '3rem', lineHeight: '104px' }}
+                      />
+                    </div>
                   </div>
 
-                  {/* Number input */}
-                  <div className="space-y-2">
-                    <Input
-                      type="number"
-                      min="1"
-                      max="99"
-                      value={legsNumber}
-                      onChange={(e) => setLegsNumber(Math.max(1, parseInt(e.target.value) || 1))}
-                      className="text-center text-2xl font-bold font-bebas h-16"
-                    />
-                    <p className="text-sm text-muted-foreground text-center">
-                      {legsMode === 'best-of' 
-                        ? `Best of ${legsNumber} - Eerste naar ${legsToWin} leg${legsToWin > 1 ? 's' : ''} wint`
-                        : `First to ${legsNumber} - Eerste naar ${legsNumber} leg${legsNumber > 1 ? 's' : ''} wint`
-                      }
-                    </p>
-                  </div>
+                  {/* Uitleg */}
+                  <p className="text-sm text-muted-foreground text-center">
+                    {legsMode === 'best-of'
+                      ? `Best of ${legsNumber} - Eerste naar ${legsToWin} leg${legsToWin > 1 ? 's' : ''} wint`
+                      : `First to ${legsNumber} - Eerste naar ${legsNumber} leg${legsNumber > 1 ? 's' : ''} wint`
+                    }
+                  </p>
                 </div>
               </>
             )}
@@ -196,13 +208,13 @@ export default function QuickGame() {
                 <Users className="h-4 w-4" />
                 Spelers
               </Label>
-              
+
               <div className="space-y-2">
                 <Label htmlFor="player-name">Jouw Naam</Label>
                 <Input
                   id="player-name"
                   placeholder="Voer je naam in"
-                  value={user?.name || playerName}
+                  value={playerName}
                   onChange={(e) => setPlayerName(e.target.value)}
                 />
               </div>
@@ -219,8 +231,8 @@ export default function QuickGame() {
             </div>
 
             {/* Start Button */}
-            <Button 
-              className="w-full" 
+            <Button
+              className="w-full"
               size="lg"
               onClick={handleStartGame}
             >

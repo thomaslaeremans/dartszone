@@ -2,6 +2,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Outlet } from "react-router-dom";
+import { Toaster } from "@/components/ui/toaster";
 
 export default function DashboardLayout() {
   return (
@@ -13,7 +14,7 @@ export default function DashboardLayout() {
             <SidebarTrigger />
             <ModeToggle />
           </header>
-          <div className="p-6">
+          <div className="">
             <Outlet />
           </div>
         </main>
