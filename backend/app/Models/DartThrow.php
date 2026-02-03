@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class DartThrow extends Model
 {
+    protected $table = 'throws';
+
     protected $fillable = [
         'game_id',
         'user_id',

@@ -14,7 +14,7 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->enum('game_type', ['501', '301', 'cricket'])->default('501');
             $table->enum('format', ['single_elimination', 'double_elimination', 'round_robin'])->default('single_elimination');
-            $table->enum('status', ['upcoming', 'registration', 'in_progress', 'completed', 'cancelled'])->default('upcoming');
+            $table->enum('status', ['upcoming', 'in_progress', 'completed'])->default('upcoming');
             $table->integer('max_participants')->default(16);
             $table->integer('legs_per_match')->default(3); // Best of 3
             $table->foreignId('created_by')->constrained('users')->onDelete('cascade');

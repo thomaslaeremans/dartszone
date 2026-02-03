@@ -167,7 +167,7 @@ const onProfileSubmit = async (values: z.infer<typeof profileSchema>) => {
         <CardContent>
           {/* Current avatar preview */}
     <div className="flex items-center gap-4">
-      <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center overflow-hidden">
+      <div className="w-20 h-20 rounded-full flex items-center justify-center overflow-hidden">
         {user?.avatar ? (
           <img 
             src={`http://localhost:8000/storage/${user.avatar}`} 

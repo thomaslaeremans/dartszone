@@ -7,7 +7,9 @@ import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
 import QuickGame from './pages/QuickGame';
 import Statistics from './pages/Statistics';
-import Tournaments from './pages/Tournaments';
+import Tournaments from './pages/Tournaments/Tournaments';
+import TournamentDetail from './pages/Tournaments/TournamentDetail';
+import CreateTournament from './pages/Tournaments/CreateTournament';
 import Profile from './pages/Profile';
 import Settings from "./pages/Settings";
 
@@ -31,6 +33,8 @@ function App() {
           <Route path="/quick-game" element={<QuickGame />} />
           <Route path="/statistics" element={<Statistics />} />
           <Route path="/tournaments" element={<Tournaments />} />
+          <Route path="/tournaments/:id" element={<TournamentDetail />} />
+          <Route path="/tournaments/create" element={<CreateTournament />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
