@@ -6,6 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class address extends Model
 {
+    protected $fillable = [
+        'street',
+        'house_number',
+        'bus_number',
+        'postal_code',
+        'city',
+        'country',
+    ];
+
     public function tournaments()
     {
         return $this->hasMany(Tournament::class);

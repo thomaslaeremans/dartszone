@@ -20,7 +20,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             AddressSeeder::class,
             TournamentSeeder::class,
-            TournamentParticipantsSeeder::class,
+            TournamentParticipantSeeder::class
         ]);
     }
 }

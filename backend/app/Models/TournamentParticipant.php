@@ -3,67 +3,25 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class TournamentParticipant extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
         'tournament_id',
+        'name',
         'user_id',
-        'seed',
-        'status',
-        'matches_played',
-        'matches_won',
-        'matches_lost',
-        'final_position',
-        'registered_at',
     ];
 
-    protected $casts = [
-        'registered_at' => 'datetime',
-    ];
-
-    /**
-     * Get the tournament
-     */
-    public function tournament(): BelongsTo
+    public function tournament()
     {
         return $this->belongsTo(Tournament::class);
     }
 
-    /**
-     * Get the user/participant
-     */
-    public function user(): BelongsTo
+    public function user()
     {
         return $this->belongsTo(User::class);
-    }
-
-    /**
-     * Calculate win rate
-     */
-    public function getWinRateAttribute(): float
-    {
-        if ($this->matches_played === 0) {
-            return 0;
-        }
-
-        return round(($this->matches_won / $this->matches_played) * 100, 1);
-    }
-
-    /**
-     * Check if participant is active
-     */
-    public function isActive(): bool
-    {
-        return in_array($this->status, ['registered', 'confirmed']);
-    }
-
-    /**
-     * Check if participant is eliminated
-     */
-    public function isEliminated(): bool
-    {
-        return $this->status === 'eliminated';
     }
 }

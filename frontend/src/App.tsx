@@ -1,5 +1,5 @@
 import { Toaster } from "@/components/ui/toaster";
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -12,49 +12,67 @@ import TournamentDetail from './pages/Tournaments/TournamentDetail';
 import CreateTournament from './pages/Tournaments/CreateTournament';
 import Profile from './pages/Profile';
 import Settings from "./pages/Settings";
+import TournamentAdmin from "./pages/Admin/Tournaments/TournamentAdmin";
 
-function App() {
+function AppRoutes() {
+  const location = useLocation();
+
   return (
-    <Router>
-      <Routes>
-        {/* Public routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+    <Routes>
+      {/* Public routes */}
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
 
-        {/* Protected routes with DashboardLayout */}
-        <Route 
-          element={
-            <ProtectedRoute>
-              <DashboardLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/quick-game" element={<QuickGame />} />
-          <Route path="/statistics" element={<Statistics />} />
-          <Route path="/tournaments" element={<Tournaments />} />
-          <Route path="/tournaments/:id" element={<TournamentDetail />} />
-          <Route path="/tournaments/create" element={<CreateTournament />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/settings" element={<Settings />} />
-        </Route>
+      {/* Protected routes with DashboardLayout */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/quick-game" element={<QuickGame />} />
+        <Route path="/statistics" element={<Statistics />} />
+        <Route path="/tournaments" element={<Tournaments />} />
 
-        {/* Redirect root to dashboard or login */}
-        <Route 
-          path="/" 
-          element={
-            localStorage.getItem('token') 
-              ? <Navigate to="/dashboard" replace /> 
-              : <Navigate to="/login" replace />
-          } 
+        <Route
+          path="/tournaments/:id"
+          element={<TournamentDetail key={location.pathname} />}
         />
 
-        {/* 404 - Not Found */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+        <Route path="/tournaments/create" element={<CreateTournament />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/settings" element={<Settings />} />
+
+        {/* Tournament Admin */}
+        <Route
+          path="/admin/tournaments/:id"
+          element={<TournamentAdmin key={location.pathname} />}
+        />
+      </Route>
+
+      {/* Redirect root */}
+      <Route
+        path="/"
+        element={
+          localStorage.getItem('token')
+            ? <Navigate to="/dashboard" replace />
+            : <Navigate to="/login" replace />
+        }
+      />
+
+      {/* 404 */}
+      <Route path="*" element={<Navigate to="/login" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <Router>
+      <AppRoutes />
       <Toaster />
     </Router>
   );
 }
-
-export default App;

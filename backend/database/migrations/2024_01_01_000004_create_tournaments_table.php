@@ -10,19 +10,27 @@ return new class extends Migration
     {
         Schema::create('tournaments', function (Blueprint $table) {
             $table->id();
+
+            // Basisinfo
             $table->string('name');
             $table->text('description')->nullable();
-            $table->enum('game_type', ['501', '301', 'cricket'])->default('501');
-            $table->enum('format', ['single_elimination', 'double_elimination', 'round_robin'])->default('single_elimination');
-            $table->enum('status', ['upcoming', 'in_progress', 'completed'])->default('upcoming');
-            $table->integer('max_participants')->default(16);
-            $table->integer('legs_per_match')->default(3); // Best of 3
+
+            // Relaties
+            $table->foreignId('address_id')->constrained('addresses')->onDelete('cascade');
             $table->foreignId('created_by')->constrained('users')->onDelete('cascade');
-            $table->foreignId('winner_id')->nullable()->constrained('users')->onDelete('set null');
+
+            // Instellingen
+            $table->integer('max_participants')->default(16);
+            $table->boolean('has_group_stage')->default(true);
+
+            // Status
+            $table->enum('status', ['upcoming', 'in_progress', 'completed'])->default('upcoming');
+
+            // Tijdstippen
             $table->timestamp('registration_opens_at')->nullable();
             $table->timestamp('registration_closes_at')->nullable();
             $table->timestamp('starts_at')->nullable();
-            $table->timestamp('completed_at')->nullable();
+
             $table->timestamps();
         });
     }

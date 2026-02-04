@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GameController;
 use App\Http\Controllers\Api\TournamentController;
+use App\Http\Controllers\Api\TournamentParticipantController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -29,4 +30,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Tournament Routes
     Route::get('/tournaments', [TournamentController::class, 'index']);
     Route::get('/tournaments/{tournament}', [TournamentController::class, 'show']);
+    Route::post('/tournaments', [TournamentController::class, 'store']);
+    Route::post('/tournaments/{tournament}/participants', [TournamentParticipantController::class, 'store']);
+    Route::post('/tournaments/{tournament}/join', [TournamentParticipantController::class, 'join']);
+    Route::delete('/tournaments/{tournament}/leave', [TournamentParticipantController::class, 'leave']);
 });

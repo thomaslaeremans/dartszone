@@ -84,8 +84,7 @@ export default function Tournaments() {
 
                 <CardContent className="space-y-2">
                   <div className="flex gap-2">
-                    <Badge>{tournament.game_type}</Badge>
-                    <Badge>{tournament.format}</Badge>
+                    <Badge>{tournament.has_group_stage ? "Groepsfase + Knockout" : "Knockout"}</Badge>
                     <Badge className="gap-1"><Users className="w-3 h-3 text-white" />{tournament.max_participants} spelers</Badge>
                   </div>
                   <div className="flex items-center gap-2 text-sm">

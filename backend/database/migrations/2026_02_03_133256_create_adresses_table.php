@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id();
             $table->string('street');        // straat
             $table->string('house_number');  // huisnummer
+            $table->string('bus_number')->nullable();
             $table->string('postal_code');   // postcode
             $table->string('city');          // gemeente
             $table->string('country');       // land
