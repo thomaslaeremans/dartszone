@@ -20,4 +20,5 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/user/profile', [AuthController::class, 'updateProfile']);
     Route::put('/user/password', [AuthController::class, 'updatePassword']);
     Route::post('/user/avatar', [AuthController::class, 'updateAvatar']);
+    Route::get('/users/{id}', [UserController::class, 'show']);
 });

@@ -10,7 +10,7 @@ import Statistics from './pages/Statistics';
 import Profile from './pages/Profile/Profile';
 import Settings from "./pages/Settings";
 import EditProfile from "./pages/Profile/EditProfile";
-
+import UserProfile from "./pages/Profile/UserProfile";
 
 function AppRoutes() {
   const location = useLocation();
@@ -38,6 +38,7 @@ function AppRoutes() {
 
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/edit-profile" element={<EditProfile />}/>
+        <Route path="/users/:id" element={<UserProfile />} />
         <Route path="/settings" element={<Settings />} />
 
         

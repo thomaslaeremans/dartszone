@@ -2,11 +2,11 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Goal, Target } from 'lucide-react'
+import { Goal } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-  const countryToISO: Record<string, string> = {
+const countryToISO: Record<string, string> = {
   België: "be",
   Nederland: "nl",
   Duitsland: "de",
@@ -14,19 +14,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
   Spanje: "es",
   Italië: "it",
   VerenigdKoninkrijk: "gb",
-  Luxemburg: "lu",
-  Oostenrijk: "at",
-  Zwitserland: "ch",
-  // Hier later meer vlaggen aan toevoegen
 };
 
-
-export default function Profile() {
+export default function Profile({ userOverride }: { userOverride?: any }) {
   const { user } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const isOwnProfile = location.pathname === "/profile";
+  const activeUser = userOverride ?? user;
+  const isOwnProfile = !userOverride; // alleen eigen profiel heeft edit button
 
   return (
     <>
@@ -44,32 +40,24 @@ export default function Profile() {
             <Avatar className="h-24 w-24">
               <AvatarImage
                 src={
-                  user?.avatar
-                    ? `http://localhost:8000/storage/${user.avatar}`
+                  activeUser?.avatar
+                    ? `http://localhost:8000/storage/${activeUser.avatar}`
                     : undefined
                 }
-                alt={user?.name}
+                alt={activeUser?.name}
               />
               <AvatarFallback className="text-xl">
-                {user?.name?.charAt(0).toUpperCase()}
+                {activeUser?.name?.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
+
             <div>
-              <div className='flex items-start gap-2'>
               <h1 className="text-2xl font-bold text-white mb-2">
-                {user?.name}
+                {activeUser?.name}
               </h1>
-               {user?.profile?.country && countryToISO[user.profile.country] && (
-    <img
-      src={`https://flagcdn.com/w20/${countryToISO[user.profile.country]}.png`}
-      alt={`${user.profile.country} vlag`}
-      className="w-5 h-4 rounded-sm mt-2"
-    />
-  )}
-              </div>
               <div className='flex gap-2 items-center text-white'>
-                <Goal className='w-4 h-4'></Goal>
-                <p>{user?.stats?.average_score}</p>
+                <Goal className='w-4 h-4' />
+                <p>{activeUser?.stats?.average_score}</p>
               </div>
             </div>
           </div>
@@ -94,8 +82,8 @@ export default function Profile() {
           </CardHeader>
 
           <CardContent className="flex flex-row items-center justify-between pb-8">
-            <div className="text-6xl font-bold font-bebas w-full text-center text-background">{user?.stats?.total_180s || 0}</div>
-            <div className="text-6xl font-bold font-bebas w-full text-center text-background">{user?.stats?.total_darts_thrown || 0}</div>
+            <div className="text-6xl font-bold font-bebas w-full text-center text-background">{activeUser?.stats?.total_180s || 0}</div>
+            <div className="text-6xl font-bold font-bebas w-full text-center text-background">{activeUser?.stats?.total_darts_thrown || 0}</div>
             <div className="text-6xl font-bold font-bebas w-full text-center text-background">20</div>
           </CardContent>
         </Card>
@@ -104,47 +92,45 @@ export default function Profile() {
           <div className="p-5 gap-2 space-y-2 border-r border-b">
             <Badge>Land</Badge>
             <div className="flex items-center gap-2">
-  <p>{user?.profile?.country}</p>
-
-  {user?.profile?.country && countryToISO[user.profile.country] && (
-    <img
-      src={`https://flagcdn.com/w20/${countryToISO[user.profile.country]}.png`}
-      alt={`${user.profile.country} vlag`}
-      className="w-5 h-auto rounded-sm"
-    />
-  )}
-</div>
+              <p>{activeUser?.profile?.country}</p>
+              {activeUser?.profile?.country && countryToISO[activeUser.profile.country] && (
+                <img
+                  src={`https://flagcdn.com/w20/${countryToISO[activeUser.profile.country]}.png`}
+                  className="w-5 h-auto rounded-sm"
+                />
+              )}
+            </div>
           </div>
 
           <div className="p-5 space-y-2 border-b">
             <Badge>Darts</Badge>
-            <p>{user?.profile?.dart_type}</p>
+            <p>{activeUser?.profile?.dart_type}</p>
           </div>
 
           <div className="p-5 space-y-2 border-r border-b">
             <Badge>Team</Badge>
-            <p>{user?.profile?.team}</p>
+            <p>{activeUser?.profile?.team}</p>
           </div>
 
           <div className="p-5 space-y-2 border-b">
             <Badge>Dartbond</Badge>
-            <p>{user?.profile?.dartbond}</p>
+            <p>{activeUser?.profile?.dartbond}</p>
           </div>
 
           <div className="p-5 space-y-2 border-r border-b">
             <Badge>Divisie</Badge>
-            <p>{user?.profile?.division}</p>
+            <p>{activeUser?.profile?.division}</p>
           </div>
 
           <div className="p-5 space-y-2 border-b">
             <Badge>Lid sinds</Badge>
             <p>
-              {user?.created_at
-                ? new Date(user.created_at).toLocaleDateString("nl-BE", {
-                  day: "2-digit",
-                  month: "long",
-                  year: "numeric",
-                })
+              {activeUser?.created_at
+                ? new Date(activeUser.created_at).toLocaleDateString("nl-BE", {
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric",
+                  })
                 : ""}
             </p>
           </div>
