@@ -4,11 +4,27 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Goal, Target } from 'lucide-react'
 import { Badge } from '@/components/ui/badge';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+
+  const countryToISO: Record<string, string> = {
+  België: "be",
+  Nederland: "nl",
+  Duitsland: "de",
+  Frankrijk: "fr",
+  Spanje: "es",
+  Italië: "it",
+  VerenigdKoninkrijk: "gb",
+  Luxemburg: "lu",
+  Oostenrijk: "at",
+  Zwitserland: "ch",
+  // Hier later meer vlaggen aan toevoegen
+};
+
 
 export default function Profile() {
   const { user } = useAuth();
-  const location  = useLocation();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const isOwnProfile = location.pathname === "/profile";
 
@@ -27,18 +43,30 @@ export default function Profile() {
           <div className="flex items-center gap-4">
             <Avatar className="h-24 w-24">
               <AvatarImage
-                src={user?.avatar ?? undefined}
+                src={
+                  user?.avatar
+                    ? `http://localhost:8000/storage/${user.avatar}`
+                    : undefined
+                }
                 alt={user?.name}
               />
-              <AvatarFallback className='text-xl'>
+              <AvatarFallback className="text-xl">
                 {user?.name?.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-
             <div>
+              <div className='flex items-start gap-2'>
               <h1 className="text-2xl font-bold text-white mb-2">
                 {user?.name}
               </h1>
+               {user?.profile?.country && countryToISO[user.profile.country] && (
+    <img
+      src={`https://flagcdn.com/w20/${countryToISO[user.profile.country]}.png`}
+      alt={`${user.profile.country} vlag`}
+      className="w-5 h-4 rounded-sm mt-2"
+    />
+  )}
+              </div>
               <div className='flex gap-2 items-center text-white'>
                 <Goal className='w-4 h-4'></Goal>
                 <p>{user?.stats?.average_score}</p>
@@ -47,10 +75,12 @@ export default function Profile() {
           </div>
 
           {isOwnProfile ? (
-        <Button variant="outline">Profiel bewerken</Button>
-      ) : (
-        <Button variant="default">Vriend toevoegen</Button>
-      )}
+            <Button variant="outline" onClick={() => navigate("/profile/edit-profile")}>
+              Profiel bewerken
+            </Button>
+          ) : (
+            <Button variant="default">Vriend toevoegen</Button>
+          )}
 
         </div>
       </div>
@@ -73,7 +103,17 @@ export default function Profile() {
         <div className="grid grid-cols-2 px-6 max-w-[700px] mx-auto">
           <div className="p-5 gap-2 space-y-2 border-r border-b">
             <Badge>Land</Badge>
-            <p>{user?.profile?.country}</p>
+            <div className="flex items-center gap-2">
+  <p>{user?.profile?.country}</p>
+
+  {user?.profile?.country && countryToISO[user.profile.country] && (
+    <img
+      src={`https://flagcdn.com/w20/${countryToISO[user.profile.country]}.png`}
+      alt={`${user.profile.country} vlag`}
+      className="w-5 h-auto rounded-sm"
+    />
+  )}
+</div>
           </div>
 
           <div className="p-5 space-y-2 border-b">

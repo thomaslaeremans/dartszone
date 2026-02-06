@@ -9,6 +9,7 @@ import QuickGame from './pages/QuickGame';
 import Statistics from './pages/Statistics';
 import Profile from './pages/Profile/Profile';
 import Settings from "./pages/Settings";
+import EditProfile from "./pages/Profile/EditProfile";
 
 
 function AppRoutes() {
@@ -36,6 +37,7 @@ function AppRoutes() {
         
 
         <Route path="/profile" element={<Profile />} />
+        <Route path="/profile/edit-profile" element={<EditProfile />}/>
         <Route path="/settings" element={<Settings />} />
 
         
