@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\UserStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,29 @@ class AuthController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
         ]);
+
+        // Create default stats for new user
+        UserStats::create([
+            'user_id' => $user->id,
+            'total_games' => 0,
+            'win_percentage' => 0,
+            'total_180s' => 0,
+            'highest_checkout' => 0,
+            'average_score' => 0,
+            'total_darts_thrown' => 0,
+        ]);
+
+        // Create default profile for new user
+        $user->profile()->create([
+            'country' => null,
+            'dart_type' => null,
+            'team' => null,
+            'dartbond' => null,
+            'division' => null,
+        ]);
+
+        // Load relations before returning
+        $user->load('stats', 'profile');
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -56,8 +80,8 @@ class AuthController extends Controller
             ]);
         }
 
-        // Revoke all previous tokens (optional - single session)
-        // $user->tokens()->delete();
+        // Load stats + profile
+        $user->load('stats', 'profile');
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -86,23 +110,46 @@ class AuthController extends Controller
      */
     public function getUser(Request $request)
     {
-        return response()->json([
-            'user' => $request->user()
-        ]);
+        $user = $request->user()->load('stats', 'profile');
+
+        return response()->json($user);
     }
 
+    /**
+     * Update user + profile info
+     */
     public function updateProfile(Request $request)
     {
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $request->user()->id,
+
+            // Profile fields
+            'country' => 'nullable|string|max:255',
+            'dart_type' => 'nullable|string|max:255',
+            'team' => 'nullable|string|max:255',
+            'dartbond' => 'nullable|string|max:255',
+            'division' => 'nullable|string|max:255',
         ]);
 
         $user = $request->user();
+
+        // Update user basic info
         $user->update([
             'name' => $request->name,
             'email' => $request->email,
         ]);
+
+        // Update profile info
+        $user->profile()->update([
+            'country' => $request->country,
+            'dart_type' => $request->dart_type,
+            'team' => $request->team,
+            'dartbond' => $request->dartbond,
+            'division' => $request->division,
+        ]);
+
+        $user->load('stats', 'profile');
 
         return response()->json([
             'message' => 'Profiel bijgewerkt',
@@ -110,32 +157,9 @@ class AuthController extends Controller
         ]);
     }
 
-    public function updatePassword(Request $request)
-    {
-        $request->validate([
-            'current_password' => 'required',
-            'password' => 'required|min:8|confirmed',
-        ]);
-
-        $user = $request->user();
-
-        // Check current password
-        if (!Hash::check($request->current_password, $user->password)) {
-            return response()->json([
-                'message' => 'Huidig wachtwoord is onjuist'
-            ], 422);
-        }
-
-        // Update password
-        $user->update([
-            'password' => Hash::make($request->password),
-        ]);
-
-        return response()->json([
-            'message' => 'Wachtwoord gewijzigd'
-        ]);
-    }
-
+    /**
+     * Update avatar
+     */
     public function updateAvatar(Request $request)
     {
         $request->validate([
@@ -152,12 +176,12 @@ class AuthController extends Controller
         // Store new avatar
         $path = $request->file('avatar')->store('avatars', 'public');
 
-        // BELANGRIJK: Direct update en save
+        // Save new avatar path
         $user->avatar = $path;
         $user->save();
 
-        // Reload user to get fresh data
-        $user->refresh();
+        // Reload user with relations
+        $user->load('stats', 'profile');
 
         return response()->json([
             'message' => 'Avatar bijgewerkt',

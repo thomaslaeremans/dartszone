@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { authAPI, User } from '@/services/api';
+import axios from 'axios';
 
 interface AuthContextType {
   user: User | null;
@@ -17,24 +18,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Check if user is already logged in on mount
+  // Load user on refresh
   useEffect(() => {
     const initAuth = async () => {
       const token = localStorage.getItem('token');
-      const savedUser = localStorage.getItem('user');
 
-      if (token && savedUser) {
+      if (token) {
+        axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+
         try {
-          // Verify token is still valid by fetching user
-          const response = await authAPI.getUser();
-          setUser(response.user);
-        } catch (error) {
-          // Token is invalid, clear storage
+          const response = await authAPI.getUser(); // backend returns the user directly
+          setUser(response);
+        } catch {
           localStorage.removeItem('token');
-          localStorage.removeItem('user');
           setUser(null);
         }
       }
+
       setLoading(false);
     };
 
@@ -42,75 +42,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    try {
-      const response = await authAPI.login({ email, password });
-      
-      // Save token and user
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('user', JSON.stringify(response.user));
-      
-      setUser(response.user);
-    } catch (error: any) {
-      console.error('Login error:', error);
-      throw new Error(error.response?.data?.message || 'Login failed');
-    }
+    const response = await authAPI.login({ email, password });
+
+    localStorage.setItem('token', response.token);
+    axios.defaults.headers.common['Authorization'] = `Bearer ${response.token}`;
+
+    setUser(response.user);
   };
 
   const registerUser = async (name: string, email: string, password: string) => {
-    try {
-      const response = await authAPI.register({
-        name,
-        email,
-        password,
-        password_confirmation: password,
-      });
-      
-      // Save token and user
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('user', JSON.stringify(response.user));
-      
-      setUser(response.user);
-    } catch (error: any) {
-      console.error('Registration error:', error);
-      throw new Error(error.response?.data?.message || 'Registration failed');
-    }
+    const response = await authAPI.register({
+      name,
+      email,
+      password,
+      password_confirmation: password,
+    });
+
+    localStorage.setItem('token', response.token);
+    axios.defaults.headers.common['Authorization'] = `Bearer ${response.token}`;
+
+    setUser(response.user);
   };
 
   const logout = async () => {
     try {
       await authAPI.logout();
-    } catch (error) {
-      console.error('Logout error:', error);
-    } finally {
-      // Clear local storage and state
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      setUser(null);
-    }
+    } catch {}
+
+    localStorage.removeItem('token');
+    delete axios.defaults.headers.common['Authorization'];
+    setUser(null);
   };
 
-  // NEW: Update user function
   const updateUser = (updatedUser: User) => {
     setUser(updatedUser);
-    localStorage.setItem('user', JSON.stringify(updatedUser));
   };
 
-  const value = {
-    user,
-    loading,
-    login,
-    registerUser,
-    logout,
-    updateUser,
-    isAuthenticated: !!user,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        registerUser,
+        logout,
+        updateUser,
+        isAuthenticated: !!user,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (context === undefined) {
+  if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;

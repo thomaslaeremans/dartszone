@@ -1,54 +1,14 @@
 import { useAuth } from "@/context/AuthContext";
-import api from '@/services/api';
-import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Trophy, Target, TrendingUp, Award } from 'lucide-react';
 
-interface Statistics {
-  games_played: number;
-  games_won: number;
-  win_rate: number;
-  overall_average: number;
-  highest_checkout: number;
-  total_180s: number;
-  recent_games: any[];
-}
-
 export default function Dashboard() {
   const { user } = useAuth();
-  const [stats, setStats] = useState<Statistics | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await api.get<Statistics>('/statistics');
-        setStats(response.data);
-      } catch (error) {
-        console.error('Error fetching statistics:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchStats();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="space-y-6 p-6">
-        <div>
-          <h1 className="text-3xl font-bold mb-2">Welkom terug, {user?.name}! 🎯</h1>
-          <p className="text-muted-foreground">Laden...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6 p-6">
       <div>
-        <h1 className="text-3xl font-bold mb-2">Welkom terug, {user?.name}! </h1>
+        <h1 className="text-3xl font-bold mb-2">Welkom terug, {user?.name}! 🎯</h1>
         <p className="text-muted-foreground">
           Klaar voor een nieuwe game?
         </p>
@@ -64,7 +24,7 @@ export default function Dashboard() {
             <Target className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold font-bebas">{stats?.games_played || 0}</div>
+            <div className="text-4xl font-bold font-bebas">{user?.stats?.total_games || 0}</div>
           </CardContent>
         </Card>
 
@@ -75,7 +35,7 @@ export default function Dashboard() {
             <Trophy className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold font-bebas">{stats?.win_rate || 0}%</div>
+            <div className="text-4xl font-bold font-bebas">{user?.stats?.win_percentage || 0}%</div>
           </CardContent>
         </Card>
 
@@ -86,7 +46,7 @@ export default function Dashboard() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold font-bebas">{stats?.overall_average || 0}</div>
+            <div className="text-4xl font-bold font-bebas">{user?.stats?.average_score || 0}</div>
           </CardContent>
         </Card>
 
@@ -97,18 +57,7 @@ export default function Dashboard() {
             <Award className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-4xl font-bold font-bebas">{stats?.total_180s || 0}</div>
-          </CardContent>
-        </Card>
-
-        {/* Highest Checkout */}
-        <Card className="min-w-[150px] flex-1">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Hoogste Finish</CardTitle>
-            <Award className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-4xl font-bold font-bebas">{stats?.highest_checkout || 0}</div>
+            <div className="text-4xl font-bold font-bebas">{user?.stats?.total_180s || 0}</div>
           </CardContent>
         </Card>
 

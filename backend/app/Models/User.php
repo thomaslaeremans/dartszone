@@ -47,8 +47,16 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-    public function tournamentParticipants()
+
+    // Relatie met stats
+    public function stats()
     {
-        return $this->hasMany(TournamentParticipant::class);
+        return $this->hasOne(UserStats::class);
+    }
+
+    // relatie met user profile
+    public function profile()
+    {
+        return $this->hasOne(UserProfile::class);
     }
 }

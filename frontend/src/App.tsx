@@ -7,12 +7,9 @@ import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
 import QuickGame from './pages/QuickGame';
 import Statistics from './pages/Statistics';
-import Tournaments from './pages/Tournaments/Tournaments';
-import TournamentDetail from './pages/Tournaments/TournamentDetail';
-import CreateTournament from './pages/Tournaments/CreateTournament';
-import Profile from './pages/Profile';
+import Profile from './pages/Profile/Profile';
 import Settings from "./pages/Settings";
-import TournamentAdmin from "./pages/Admin/Tournaments/TournamentAdmin";
+
 
 function AppRoutes() {
   const location = useLocation();
@@ -34,22 +31,15 @@ function AppRoutes() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/quick-game" element={<QuickGame />} />
         <Route path="/statistics" element={<Statistics />} />
-        <Route path="/tournaments" element={<Tournaments />} />
+        
 
-        <Route
-          path="/tournaments/:id"
-          element={<TournamentDetail key={location.pathname} />}
-        />
+        
 
-        <Route path="/tournaments/create" element={<CreateTournament />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />
 
-        {/* Tournament Admin */}
-        <Route
-          path="/admin/tournaments/:id"
-          element={<TournamentAdmin key={location.pathname} />}
-        />
+        
+        
       </Route>
 
       {/* Redirect root */}

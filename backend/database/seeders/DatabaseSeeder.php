@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Tournament;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -18,9 +17,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             UserSeeder::class,
-            AddressSeeder::class,
-            TournamentSeeder::class,
-            TournamentParticipantSeeder::class
+            UserStatsSeeder::class,
+            UserProfileSeeder::class,
         ]);
     }
 }

@@ -3,6 +3,23 @@ import axios, { AxiosInstance } from 'axios';
 const API_URL = 'http://localhost:8000/api';
 
 // Types
+export interface UserProfile {
+  country: string | null;
+  dart_type: string | null;
+  team: string | null;
+  dartbond: string | null;
+  division: string | null;
+}
+
+export interface UserStats {
+  total_games: number;
+  win_percentage: number;
+  total_180s: number;
+  highest_checkout: number;
+  average_score: number;
+  total_darts_thrown: number;
+}
+
 export interface User {
   id: number;
   name: string;
@@ -11,6 +28,8 @@ export interface User {
   email_verified_at?: string;
   created_at: string;
   updated_at: string;
+  stats?: UserStats; // ✅ Correct
+  profile?: UserProfile;
 }
 
 export interface RegisterData {
@@ -30,10 +49,6 @@ export interface AuthResponse {
   user: User;
   token: string;
   token_type: string;
-}
-
-export interface UserResponse {
-  user: User;
 }
 
 // Create axios instance
@@ -97,8 +112,8 @@ export const authAPI = {
     return response.data;
   },
 
-  getUser: async (): Promise<UserResponse> => {
-    const response = await api.get<UserResponse>('/user');
+  getUser: async (): Promise<User> => {
+    const response = await api.get<User>('/user'); // ✅ AANGEPAST: Direct User, niet UserResponse
     return response.data;
   },
 };
