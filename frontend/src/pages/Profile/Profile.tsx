@@ -52,9 +52,17 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
             </Avatar>
 
             <div>
+              <div className='flex gap-2 items-start'>
               <h1 className="text-2xl font-bold text-white mb-2">
                 {activeUser?.name}
               </h1>
+               {activeUser?.profile?.country && countryToISO[activeUser.profile.country] && (
+                <img
+                  src={`https://flagcdn.com/w20/${countryToISO[activeUser.profile.country]}.png`}
+                  className="w-5 h-4 rounded-sm"
+                />
+              )}
+              </div>
               <div className='flex gap-2 items-center text-white'>
                 <Goal className='w-4 h-4' />
                 <p>{activeUser?.stats?.average_score}</p>

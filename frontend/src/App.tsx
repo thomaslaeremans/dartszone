@@ -5,12 +5,15 @@ import Register from './pages/Register';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
-import QuickGame from './pages/QuickGame';
+import QuickGame from './pages/QuickGame/QuickGame';
 import Statistics from './pages/Statistics';
 import Profile from './pages/Profile/Profile';
 import Settings from "./pages/Settings";
 import EditProfile from "./pages/Profile/EditProfile";
 import UserProfile from "./pages/Profile/UserProfile";
+import Classic from "./pages/QuickGame/Classic";
+import Dartboard from "./pages/QuickGame/Dartboard";
+import EndGame from "./pages/QuickGame/EndGame";
 
 function AppRoutes() {
   const location = useLocation();
@@ -30,7 +33,13 @@ function AppRoutes() {
         }
       >
         <Route path="/dashboard" element={<Dashboard />} />
+
+        {/*Quick Game routes*/}
         <Route path="/quick-game" element={<QuickGame />} />
+        <Route path="/quick-game/x01" element={<Classic />}/>
+        <Route path="/dartboard" element={<Dartboard/>}/>
+        <Route path="/endgame" element={<EndGame />}/>
+
         <Route path="/statistics" element={<Statistics />} />
         
 
