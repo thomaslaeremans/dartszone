@@ -3,11 +3,8 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\GameController;
-use App\Http\Controllers\Api\ProfileController;
-use App\Http\Controllers\Api\TournamentController;
-use App\Http\Controllers\Api\TournamentParticipantController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\DartsMatchController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -21,4 +18,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/user/password', [AuthController::class, 'updatePassword']);
     Route::post('/user/avatar', [AuthController::class, 'updateAvatar']);
     Route::get('/users/{id}', [UserController::class, 'show']);
+
+    // Match routes
+    Route::post('/matches', [DartsMatchController::class, 'store']);
+    Route::get('/matches', [DartsMatchController::class, 'index']); // Recente matches
+    Route::get('/matches/{id}', [DartsMatchController::class, 'show']); // Match detail
 });

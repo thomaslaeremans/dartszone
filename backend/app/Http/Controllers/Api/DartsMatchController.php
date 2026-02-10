@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Models\DartsMatch;
+use App\Models\MatchPlayer;
+use App\Models\UserStats;
+use Illuminate\Http\Request;
+use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Log;
+
+class DartsMatchController extends Controller
+{
+    public function store(Request $request)
+    {
+        Log::info('Match store request:', $request->all());
+
+        try {
+            // 1. Match opslaan
+            $match = DartsMatch::create([
+                'settings'       => $request->input('settings'),
+                'winner'         => $request->input('winner'),
+                'legs_won'       => $request->input('legsWon'),
+                'match_history'  => $request->input('matchHistory'),
+                'legs_history'   => $request->input('legsHistory'),
+                'stats'          => $request->input('stats'),
+            ]);
+
+            // 2. Spelers + stats opslaan
+            $stats   = $request->input('stats', []);
+            $players = $request->input('players', []);
+            $legsWon = $request->input('legsWon', []);
+            $winner  = $request->input('winner');
+
+            foreach ($players as $player) {
+                $userId = is_array($player) ? ($player['userId'] ?? null) : null;
+                $index = is_array($player) ? ($player['index'] ?? 0) : 0;
+
+                MatchPlayer::create([
+                    'match_id'     => $match->id,
+                    'user_id'      => $userId,
+                    'player_index' => $index,
+                    'legs_won'     => $legsWon[$index] ?? 0,
+                    'darts_thrown' => $stats['dartsThrown'][$index] ?? 0,
+                    'score_180s'   => $stats['180s'][$index] ?? 0,
+                    'score_140s'   => $stats['140s'][$index] ?? 0,
+                    'average'      => $stats['averages'][$index] ?? 0,
+                    'first9'       => $stats['first9'][$index] ?? 0,
+                ]);
+
+                // 3. Update user_stats (alleen voor ingelogde users)
+                if ($userId) {
+                    $this->updateUserStats(
+                        $userId,
+                        $index,
+                        $stats,
+                        $legsWon,
+                        $winner,
+                        $request->input('settings')
+                    );
+                }
+            }
+
+            Log::info('Match saved successfully', ['match_id' => $match->id]);
+
+            return response()->json([
+                'match' => $match->load('players'),
+            ], 201);
+        } catch (\Exception $e) {
+            Log::error('Match store error:', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'error' => $e->getMessage(),
+                'line' => $e->getLine(),
+                'file' => $e->getFile()
+            ], 500);
+        }
+    }
+
+    private function updateUserStats($userId, $playerIndex, $stats, $legsWon, $winner, $settings)
+    {
+        $userStats = UserStats::firstOrCreate(
+            ['user_id' => $userId],
+            [
+                'total_games' => 0,
+                'win_percentage' => 0,
+                'total_180s' => 0,
+                'highest_checkout' => 0,
+                'average_score' => 0,
+                'total_darts_thrown' => 0,
+            ]
+        );
+
+        // Update totals
+        $userStats->total_games += 1;
+        $userStats->total_180s += $stats['180s'][$playerIndex] ?? 0;
+        $userStats->total_darts_thrown += $stats['dartsThrown'][$playerIndex] ?? 0;
+
+        // Check if player won
+        $playerName = $settings['players'][$playerIndex] ?? '';
+        $didWin = ($winner === $playerName);
+
+        // Calculate new win percentage
+        $totalWins = round(($userStats->win_percentage / 100) * ($userStats->total_games - 1));
+        if ($didWin) {
+            $totalWins += 1;
+        }
+        $userStats->win_percentage = ($totalWins / $userStats->total_games) * 100;
+
+        // Update average score (weighted average)
+        $oldAvg = $userStats->average_score;
+        $newAvg = $stats['averages'][$playerIndex] ?? 0;
+        $totalGames = $userStats->total_games;
+
+        $userStats->average_score = (($oldAvg * ($totalGames - 1)) + $newAvg) / $totalGames;
+
+        // TODO: highest_checkout implementeren wanneer checkout data beschikbaar is
+
+        $userStats->save();
+
+        Log::info('User stats updated', [
+            'user_id' => $userId,
+            'total_games' => $userStats->total_games,
+            'win_percentage' => $userStats->win_percentage,
+        ]);
+    }
+
+    public function index(Request $request)
+    {
+        $userId = $request->user()->id;
+
+        $matches = DartsMatch::whereHas('players', function ($query) use ($userId) {
+            $query->where('user_id', $userId);
+        })
+            ->with(['players' => function ($query) {
+                $query->with('user:id,name');
+            }])
+            ->orderBy('created_at', 'desc')
+            ->limit(10)
+            ->get()
+            ->map(function ($match) use ($userId) {
+                // Check of deze user heeft gewonnen
+                $userPlayer = $match->players->firstWhere('user_id', $userId);
+                $didWin = $userPlayer && $userPlayer->legs_won > ($match->legs_won[0] + $match->legs_won[1]) / 2;
+
+                $match->user_won = $didWin; // ← Add custom field
+                return $match;
+            });
+
+        return response()->json([
+            'matches' => $matches
+        ]);
+    }
+
+    public function show($id)
+    {
+        $match = DartsMatch::with(['players.user'])->findOrFail($id);
+
+        return response()->json([
+            'match' => $match
+        ]);
+    }
+}
