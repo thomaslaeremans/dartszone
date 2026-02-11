@@ -4,7 +4,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './layouts/DashboardLayout';
-import Dashboard from './pages/Dashboard';
+import Dashboard from './pages/Dashboard/Dashboard';
 import QuickGame from './pages/QuickGame/QuickGame';
 import Statistics from './pages/Statistics';
 import Profile from './pages/Profile/Profile';
@@ -14,6 +14,9 @@ import UserProfile from "./pages/Profile/UserProfile";
 import Classic from "./pages/QuickGame/Classic";
 import Dartboard from "./pages/QuickGame/Dartboard";
 import EndGame from "./pages/QuickGame/EndGame";
+import MatchDetail from "./pages/MatchDetail";
+import TournamentOverview from "./pages/Tournaments/Overview";
+import CreateTournament from "./pages/Tournaments/Create";
 
 function AppRoutes() {
   const location = useLocation();
@@ -41,6 +44,11 @@ function AppRoutes() {
         <Route path="/endgame" element={<EndGame />}/>
 
         <Route path="/statistics" element={<Statistics />} />
+        <Route path="/match/:id" element={<MatchDetail />} />
+
+        {/* Tournaments routes */}
+        <Route path="/tournaments" element={<TournamentOverview/>}/>
+        <Route path="/tournaments/create" element={<CreateTournament/>}/>
         
 
         

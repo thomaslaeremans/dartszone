@@ -178,73 +178,74 @@ export default function LandscapeView({
     }
 
     function handleQuickScore(score: number) {
-        // visuele feedback
-        setInput(String(score));
+    // visuele feedback
+    setInput(String(score));
 
-        // Score mag niet hoger zijn dan resterende score
-        if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
-            setInput("");
-            return;
-        }
-
-        const newScore = scores[currentPlayer] - score;
-
-        // BUST RULES
-        if (newScore < 0 || newScore === 1) {
-            setTimeout(() => {
-                setInput("");
-                setCurrentPlayer((currentPlayer + 1) % settings.players.length);
-            }, 500);
-            return;
-        }
-
-        const updatedScores = [...scores];
-        updatedScores[currentPlayer] = newScore;
-        setScores(updatedScores);
-
-        const throwEntry = { player: currentPlayer, score };
-
-        const updatedHistory = [...history, throwEntry];
-        setHistory(updatedHistory);
-
-        setMatchHistory(prev => [...prev, throwEntry]); // ⭐ match history
-
-        if (newScore === 0) {
-            const updatedLegs = [...legsWon];
-            updatedLegs[currentPlayer]++;
-            setLegsWon(updatedLegs);
-
-            // ⭐ eerst opslaan
-            setLegsHistory(prev => [...prev, history]);
-
-            if (updatedLegs[currentPlayer] >= legsToWin) {
-                navigate("/endgame", {
-                    state: {
-                        winner: settings.players[currentPlayer],
-                        settings,
-                        legsWon: updatedLegs,
-                        scores: updatedScores,
-                        history: matchHistory,
-                        legsHistory: [...legsHistory, history],
-
-                    },
-                });
-                return;
-            }
-
-            // ⭐ dan resetten
-            setScores([Number(settings.startScore), Number(settings.startScore)]);
-            setHistory([]);
-            setInput("");
-            setCurrentPlayer(0);
-            return;
-        }
-
-        setTimeout(() => {
-            setCurrentPlayer((currentPlayer + 1) % settings.players.length);
-            setInput("");
-        }, 500);
+    // Score mag niet hoger zijn dan resterende score
+    if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
+        setInput("");
+        return;
     }
+
+    const newScore = scores[currentPlayer] - score;
+
+    // BUST RULES
+    if (newScore < 0 || newScore === 1) {
+        setTimeout(() => {
+            setInput("");
+            setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+        }, 500);
+        return;
+    }
+
+    const updatedScores = [...scores];
+    updatedScores[currentPlayer] = newScore;
+    setScores(updatedScores);
+
+    const throwEntry = { player: currentPlayer, score };
+
+    const updatedHistory = [...history, throwEntry]; // ← DEZE BEVAT DE WINNENDE WORP
+    setHistory(updatedHistory);
+
+    const updatedMatchHistory = [...matchHistory, throwEntry]; // ← FIX
+    setMatchHistory(updatedMatchHistory);
+
+    if (newScore === 0) {
+        const updatedLegs = [...legsWon];
+        updatedLegs[currentPlayer]++;
+        setLegsWon(updatedLegs);
+
+        // ⭐ GEBRUIK updatedHistory (met winnende worp) in plaats van history!
+        const updatedLegsHistory = [...legsHistory, updatedHistory];
+        setLegsHistory(updatedLegsHistory);
+
+        if (updatedLegs[currentPlayer] >= legsToWin) {
+            navigate("/endgame", {
+                state: {
+                    winner: settings.players[currentPlayer],
+                    settings,
+                    legsWon: updatedLegs,
+                    scores: updatedScores,
+                    history: updatedMatchHistory,      // ← FIX: gebruik updatedMatchHistory
+                    legsHistory: updatedLegsHistory,   // ← FIX: gebruik updatedLegsHistory
+                },
+            });
+            return;
+        }
+
+        // ⭐ dan resetten
+        setScores([Number(settings.startScore), Number(settings.startScore)]);
+        setHistory([]);
+        setInput("");
+        setCurrentPlayer(0);
+        return;
+    }
+
+    setTimeout(() => {
+        setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+        setInput("");
+    }, 500);
+}
 
     /* Gemiddelde berekenen */
     function getLegAverage(playerIndex: number) {

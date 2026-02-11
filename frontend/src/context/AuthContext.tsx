@@ -9,6 +9,7 @@ interface AuthContextType {
   registerUser: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (updatedUser: User) => void;
+  refreshUser: () => Promise<void>; // ← ADDED
   isAuthenticated: boolean;
 }
 
@@ -78,6 +79,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(updatedUser);
   };
 
+  // ← NEW FUNCTION: Refresh user data from backend
+  const refreshUser = async () => {
+    try {
+      const response = await authAPI.getUser();
+      setUser(response);
+    } catch (error) {
+      console.error('Failed to refresh user:', error);
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -87,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         registerUser,
         logout,
         updateUser,
+        refreshUser, // ← ADDED
         isAuthenticated: !!user,
       }}
     >

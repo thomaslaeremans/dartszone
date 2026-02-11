@@ -1,9 +1,14 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { SaveMatch } from "@/services/matchService";
+import { useEffect, useRef } from "react";
+import { useAuth } from "@/context/AuthContext";
 
 export default function EndGame() {
     const location = useLocation();
     const navigate = useNavigate();
+    const { user, refreshUser } = useAuth();
+    const hasSaved = useRef(false); // ← Prevents duplicate saves
 
     const {
         winner,
@@ -71,8 +76,6 @@ export default function EndGame() {
     }
 
     function getLegAverage(leg: any[], playerIndex: number) {
-        const start = Number(settings.startScore);
-
         const totalScored = leg
             .filter(t => t.player === playerIndex)
             .reduce((sum, t) => sum + t.score, 0);
@@ -83,6 +86,73 @@ export default function EndGame() {
 
         return ((totalScored / darts) * 3).toFixed(2);
     }
+
+    // --------------------------------
+    // AUTOSAVE MATCH
+    // --------------------------------
+
+    useEffect(() => {
+        async function autoSave() {
+            if (hasSaved.current) return; // ← Use ref instead of local variable
+            hasSaved.current = true;      // ← Mark as saved
+
+            const payload = {
+                settings,
+                winner,
+                legsWon,
+                matchHistory: safeHistory,
+                legsHistory: safeLegsHistory,
+                stats: {
+                    averages: [
+                        Number(getMatchAverage(0)),
+                        Number(getMatchAverage(1))
+                    ],
+                    first9: [
+                        Number(getFirst9(0)),
+                        Number(getFirst9(1))
+                    ],
+                    dartsThrown: [
+                        getDartsThrown(0),
+                        getDartsThrown(1)
+                    ],
+                    "180s": [
+                        get180s(0),
+                        get180s(1)
+                    ],
+                    "140s": [
+                        get140s(0),
+                        get140s(1)
+                    ],
+                },
+                players: [
+                    { userId: user?.id ?? null, index: 0 },
+                    { userId: null, index: 1 }
+                ]
+            };
+
+            console.log('📤 Saving match...', payload);
+
+            try {
+                const response = await SaveMatch(payload);
+                console.log("✅ Match saved successfully!", response);
+                
+                // ← RELOAD USER STATS
+                if (refreshUser) {
+                    await refreshUser();
+                    console.log("✅ User stats refreshed!");
+                }
+            } catch (err: any) {
+                console.error("❌ Failed to save match:", err);
+                console.error("❌ Error details:", err.response?.data);
+            }
+        }
+
+        autoSave();
+    }, []); // Empty dependency array - runs once on mount
+
+    // --------------------------------
+    // UI
+    // --------------------------------
 
     return (
         <div className="space-y-6 p-6 w-full max-w-3xl mx-auto">
@@ -167,7 +237,7 @@ export default function EndGame() {
                 </div>
             </div>
 
-            {/* LEGS HISTORY MET WINNAAR + GEMIDDELDES */}
+            {/* LEGS HISTORY */}
             <div className="space-y-6">
                 {safeLegsHistory.map((leg: any[], legIndex: number) => {
 

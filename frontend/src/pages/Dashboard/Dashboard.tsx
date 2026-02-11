@@ -1,6 +1,8 @@
 import { useAuth } from "@/context/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Trophy, Target, TrendingUp, Award } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Trophy, Target, TrendingUp, Award, History } from 'lucide-react';
+import RecentGames from "./RecentGames";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -62,6 +64,16 @@ export default function Dashboard() {
         </Card>
 
       </div>
+      {/* Tabs Section */}
+      <Tabs defaultValue="recentGames" className="w-full">
+  <TabsList>
+    <TabsTrigger value="recentGames" className="gap-2"><History className="w-4 h-4" /> Recent Gespeelde Games</TabsTrigger>
+    <TabsTrigger value="tournaments" className="gap-2"><Trophy className="w-4 h-4"/>Opkomende Tornooien</TabsTrigger>
+  </TabsList>
+  <TabsContent value="recentGames"><RecentGames /></TabsContent>
+  <TabsContent value="tournaments">Opkomende tornooien</TabsContent>
+</Tabs>
+
     </div>
   );
 }

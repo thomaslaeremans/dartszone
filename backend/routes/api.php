@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\DartsMatchController;
+use App\Http\Controllers\Api\TournamentController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -23,4 +24,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/matches', [DartsMatchController::class, 'store']);
     Route::get('/matches', [DartsMatchController::class, 'index']); // Recente matches
     Route::get('/matches/{id}', [DartsMatchController::class, 'show']); // Match detail
+
+    // Tournament routes
+    Route::get('/tournaments', [TournamentController::class, 'index']);
+    Route::post('/tournaments', [TournamentController::class, 'store']);
+    Route::get('/tournaments/{id}', [TournamentController::class, 'show']);
 });
