@@ -7,6 +7,7 @@ use App\Models\Address;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth; // ← ADD THIS
 
 class TournamentController extends Controller
 {
@@ -100,8 +101,12 @@ class TournamentController extends Controller
     {
         $tournament = Tournament::with(['address', 'user'])->findOrFail($id);
 
+        // Use Auth facade
+        $isOwner = Auth::check() && $tournament->user_id === Auth::id();
+
         return response()->json([
-            'tournament' => $tournament
+            'tournament' => $tournament,
+            'isOwner' => $isOwner
         ]);
     }
 }

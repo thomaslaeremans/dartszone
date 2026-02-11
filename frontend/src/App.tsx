@@ -17,6 +17,7 @@ import EndGame from "./pages/QuickGame/EndGame";
 import MatchDetail from "./pages/MatchDetail";
 import TournamentOverview from "./pages/Tournaments/Overview";
 import CreateTournament from "./pages/Tournaments/Create";
+import TournamentDetail from "./pages/Tournaments/Detail";
 
 function AppRoutes() {
   const location = useLocation();
@@ -49,6 +50,7 @@ function AppRoutes() {
         {/* Tournaments routes */}
         <Route path="/tournaments" element={<TournamentOverview/>}/>
         <Route path="/tournaments/create" element={<CreateTournament/>}/>
+        <Route path="/tournaments/:id" element={<TournamentDetail/>}/>
         
 
         
