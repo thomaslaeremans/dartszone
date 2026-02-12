@@ -26,7 +26,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/matches/{id}', [DartsMatchController::class, 'show']); // Match detail
 
     // Tournament routes
-    Route::get('/tournaments', [TournamentController::class, 'index']);
-    Route::post('/tournaments', [TournamentController::class, 'store']);
-    Route::get('/tournaments/{id}', [TournamentController::class, 'show']);
+    Route::get('/tournaments', [TournamentController::class, 'index']); // overzicht tornooi
+    Route::post('/tournaments', [TournamentController::class, 'store']); // create tornooi
+    Route::get('/tournaments/{id}', [TournamentController::class, 'show']); // detailpagina tornooi
+    Route::put('/tournaments/{id}', [TournamentController::class, 'update']); // update tornooi instellingen
+
+    // Participant routes
+    Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);
+    Route::delete('/tournaments/{id}/participants/{participantId}', [TournamentController::class, 'removeParticipant']);
 });

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Tournament extends Model
 {
@@ -29,10 +31,8 @@ class Tournament extends Model
     ];
 
     protected $casts = [
-        'start_date' => 'date',
-        'start_time' => 'datetime',
-        'registration_deadline_date' => 'date',
-        'registration_deadline_time' => 'datetime',
+        'start_date' => 'date:Y-m-d',
+        'registration_deadline_date' => 'date:Y-m-d',
         'has_group_stage' => 'boolean',
         'has_consolation_knockout' => 'boolean',
         'allow_online_registration' => 'boolean',
@@ -40,6 +40,23 @@ class Tournament extends Model
         'money_in_out' => 'boolean',
         'registration_fee' => 'decimal:2',
     ];
+
+    // Custom accessors voor tijd velden
+    protected function startTime(): Attribute
+    {
+        return Attribute::make(
+            get: fn($value) => $value ? substr($value, 0, 5) : null, // Returns HH:MM
+            set: fn($value) => $value,
+        );
+    }
+
+    protected function registrationDeadlineTime(): Attribute
+    {
+        return Attribute::make(
+            get: fn($value) => $value ? substr($value, 0, 5) : null, // Returns HH:MM
+            set: fn($value) => $value,
+        );
+    }
 
     public function address(): BelongsTo
     {
@@ -49,5 +66,10 @@ class Tournament extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function participants(): HasMany
+    {
+        return $this->hasMany(TournamentParticipant::class);
     }
 }

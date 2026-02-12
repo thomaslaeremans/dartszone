@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, MapPin, Users, Trophy, Euro, TabletSmartphone, Coins, PersonStanding } from 'lucide-react';
+import { Calendar, UserPlus, Users, Trophy, Euro, TabletSmartphone, Coins, PersonStanding, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 
 interface TournamentInfoProps {
@@ -8,6 +8,23 @@ interface TournamentInfoProps {
 }
 
 export default function TournamentInfo({ tournament }: TournamentInfoProps) {
+    const participants = tournament.participants || [];
+    const spotsLeft = tournament.max_players - participants.length;
+
+    const formatDateToDutch = (dateString: string) => {
+  if (!dateString) return "";
+
+  const date = new Date(dateString);
+
+  if (isNaN(date.getTime())) return dateString;
+
+  return date.toLocaleDateString("nl-NL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+};
+
     return (
         <div className='pt-4 space-y-6'>
             <div className='flex flex-col lg:flex-row gap-4'>
@@ -41,12 +58,7 @@ export default function TournamentInfo({ tournament }: TournamentInfoProps) {
                                         Begint om
                                     </TableCell>
                                     <TableCell className="text-muted-foreground">
-                                        {new Date(tournament.start_date).toLocaleDateString("nl-NL", {
-                                            day: "numeric",
-                                            month: "long",
-                                            year: "numeric",
-                                        })}{" "}
-                                        om {tournament.start_time.slice(11, 16)}{'u'}
+                                        {formatDateToDutch(tournament.start_date)}{" om "}{tournament.start_time}
                                     </TableCell>
                                 </TableRow>
 
@@ -100,7 +112,7 @@ export default function TournamentInfo({ tournament }: TournamentInfoProps) {
                                     <TableCell>
                                         <Badge
                                             variant={Number(tournament.tablet_scoring) === 1 ? "default" : "outline"}
-                                            className={Number(tournament.tablet_scoring) === 1 ? "bg-green-100 text-green-500 border border-green-500" : ""}
+                                            className={Number(tournament.tablet_scoring) === 1 ? "bg-green-100 text-green-700 border border-green-700 dark:bg-green-950 dark:text-green-100" : ""}
                                         >
                                             {Number(tournament.tablet_scoring) === 1 ? "Ja" : "Nee"}
                                         </Badge>
@@ -117,7 +129,7 @@ export default function TournamentInfo({ tournament }: TournamentInfoProps) {
                                     <TableCell>
                                         <Badge
                                             variant={Number(tournament.money_in_out) === 1 ? "default" : "outline"}
-                                            className={Number(tournament.money_in_out) === 1 ? "bg-green-100 text-green-500 border border-green-500" : ""}
+                                            className={Number(tournament.money_in_out) === 1 ? "bg-green-100 text-green-700 border border-green-700 dark:bg-green-950 dark:text-green-100" : ""}
                                         >
                                             {Number(tournament.money_in_out) === 1 ? "Ja" : "Nee"}
                                         </Badge>
@@ -151,6 +163,48 @@ export default function TournamentInfo({ tournament }: TournamentInfoProps) {
                     </CardContent>
                 </Card>
             </div>
+            {/* Deelnemers overzicht */}
+            <Card className='w-full'>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <CardTitle className="flex items-center gap-2">
+                            <Users className="h-5 w-5" />
+                            Deelnemers
+                            <Badge className={spotsLeft > 0 ? 'bg-green-100 border border-green-700 text-green-700 dark:bg-green-950 dark:text-green-100' : 'bg-red-100 border border-red-700 text-red-700'}>
+                                {spotsLeft > 0 ? `${spotsLeft} ${spotsLeft === 1 ? 'plaats' : 'plaatsen'} beschikbaar` : 'Volzet'}
+                            </Badge>
+                        </CardTitle>
+                        <Badge variant={spotsLeft > 0 ? "default" : "secondary"}>
+                            {participants.length} / {tournament.max_players}
+                        </Badge>
+                    </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {participants.length === 0 ? (
+                        <p className="text-center text-muted-foreground py-8">
+                            Nog geen deelnemers ingeschreven
+                        </p>
+                    ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-[400px] overflow-y-auto">
+                            {participants.map((participant: any, index: number) => (
+                                <div
+                                    key={participant.id}
+                                    className="flex justify-between items-center p-3 rounded-lg border"
+                                >
+                                    <div className="flex flex-row justify-between items-center w-full">
+                                        <p className="font-medium">{participant.name}</p>
+                                        {participant.user_id && (
+                                            <Badge variant="outline" className="text-xs w-fit">
+                                                DartsZone
+                                            </Badge>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
         </div>
     );
 }

@@ -1,3 +1,4 @@
+import { id } from 'zod/v4/locales';
 import api from './api';
 
 export interface TournamentData {
@@ -37,6 +38,21 @@ export const tournamentAPI = {
 
   getById: async (id: number) => {
     const response = await api.get(`/tournaments/${id}`);
+    return response.data;
+  },
+
+    update: async (id: number, data: any) => {
+    const response = await api.put(`/tournaments/${id}`, data);
+    return response.data;
+  },
+
+  addParticipant: async (tournamentId: number, data: { user_id?: number | null; name: string }) => {
+    const response = await api.post(`/tournaments/${tournamentId}/participants`, data);
+    return response.data;
+  },
+
+  removeParticipant: async (tournamentId: number, participantId: number) => {
+    const response = await api.delete(`/tournaments/${tournamentId}/participants/${participantId}`);
     return response.data;
   },
 };
