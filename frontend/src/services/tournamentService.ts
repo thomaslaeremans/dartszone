@@ -55,4 +55,9 @@ export const tournamentAPI = {
     const response = await api.delete(`/tournaments/${tournamentId}/participants/${participantId}`);
     return response.data;
   },
+
+  saveGroups: async (tournamentId: number, groups: any[]) => {
+    const response = await api.post(`/tournaments/${tournamentId}/groups`, { groups });
+    return response.data;
+},
 };

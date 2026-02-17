@@ -72,4 +72,9 @@ class Tournament extends Model
     {
         return $this->hasMany(TournamentParticipant::class);
     }
+
+    public function groups(): HasMany
+    {
+        return $this->hasMany(TournamentGroup::class);
+    }
 }

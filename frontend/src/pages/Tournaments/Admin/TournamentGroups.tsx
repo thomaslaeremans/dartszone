@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { GripVertical, Users, Plus, Minus, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { tournamentAPI } from "@/services/tournamentService";
 
 interface Participant {
   id: number;
@@ -41,8 +42,28 @@ interface TournamentGroupsProps {
     id: number;
     max_players: number;
     participants: Participant[];
+    groups?: {
+      id: number;
+      name: string;
+      group_participants: {
+        participant: Participant;
+      }[];
+    }[];
   };
   isOwner?: boolean;
+}
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  return isMobile;
 }
 
 function SortableParticipant({ participant }: { participant: Participant }) {
@@ -87,13 +108,12 @@ function GroupContainer({
   const [isRenaming, setIsRenaming] = useState(false);
   const [newName, setNewName] = useState(group.name);
 
-  // ← ADD: registreer als droppable zone
   const { setNodeRef, isOver } = useDroppable({
     id: group.id,
   });
 
   return (
-    <Card className={`flex-1 min-w-[220px] ${isOver ? 'border-primary border-2' : ''}`}>
+    <Card className={`w-full border ${isOver ? 'border-primary border-2' : 'border-border'}`}>
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           {isRenaming && isOwner ? (
@@ -132,7 +152,6 @@ function GroupContainer({
           items={group.participants.map((p) => p.id)}
           strategy={verticalListSortingStrategy}
         >
-          {/* ← ADD: setNodeRef op de drop zone */}
           <div ref={setNodeRef} className="space-y-2 min-h-[80px]">
             {group.participants.length === 0 ? (
               <p className="text-xs text-muted-foreground text-center py-4 border border-dashed rounded-lg">
@@ -153,18 +172,79 @@ function GroupContainer({
   );
 }
 
+function MobileGroupCard({ group }: { group: Group }) {
+  return (
+    <Card className="w-full border border-border">
+      <CardHeader className="pb-2">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">{group.name}</CardTitle>
+          <Badge variant="outline" className="ml-2 flex-shrink-0">
+            <Users className="h-3 w-3 mr-1" />
+            {group.participants.length}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-2 min-h-[60px]">
+          {group.participants.length === 0 ? (
+            <p className="text-xs text-muted-foreground text-center py-4 border border-dashed rounded-lg">
+              Geen spelers ingedeeld
+            </p>
+          ) : (
+            group.participants.map((participant) => (
+              <div
+                key={participant.id}
+                className="flex items-center gap-2 p-2 rounded-lg border bg-background"
+              >
+                <span className="text-sm font-medium">{participant.name}</span>
+                {participant.user_id && (
+                  <Badge variant="outline" className="text-xs ml-auto">
+                    DartsZone
+                  </Badge>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function TournamentGroups({ tournament, isOwner = false }: TournamentGroupsProps) {
   const { toast } = useToast();
+  const isMobile = useIsMobile();
 
   const initializeGroups = (): { groups: Group[]; unassigned: Participant[] } => {
+    // Als er al groepen zijn opgeslagen, gebruik die
+    if (tournament.groups && tournament.groups.length > 0) {
+        const savedGroups: Group[] = tournament.groups.map((g: any) => ({
+            id: `group-${g.id}`,
+            name: g.name,
+            participants: g.group_participants.map((gp: any) => gp.participant),
+        }));
+
+        // Bepaal welke participants nog niet ingedeeld zijn
+        const assignedIds = savedGroups.flatMap((g) => g.participants.map((p) => p.id));
+        const unassignedParticipants = (tournament.participants || []).filter(
+            (p: any) => !assignedIds.includes(p.id)
+        );
+
+        return {
+            groups: savedGroups,
+            unassigned: unassignedParticipants,
+        };
+    }
+
+    // Geen groepen opgeslagen, start met lege groepen
     return {
-      groups: [
-        { id: "group-1", name: "Groep A", participants: [] },
-        { id: "group-2", name: "Groep B", participants: [] },
-      ],
-      unassigned: tournament.participants || [],
+        groups: [
+            { id: "group-1", name: "Groep A", participants: [] },
+            { id: "group-2", name: "Groep B", participants: [] },
+        ],
+        unassigned: tournament.participants || [],
     };
-  };
+};
 
   const [groups, setGroups] = useState<Group[]>(initializeGroups().groups);
   const [unassigned, setUnassigned] = useState<Participant[]>(initializeGroups().unassigned);
@@ -194,20 +274,16 @@ export default function TournamentGroups({ tournament, isOwner = false }: Tourna
     if (!over) return;
 
     const activeId = active.id as number;
-    const overId = String(over.id); // ← FIX: altijd naar string converteren
-
+    const overId = String(over.id);
     const activeContainer = findContainer(activeId);
 
-    // Bepaal de target container
     let overContainer = overId;
     if (!overId.startsWith("group-") && overId !== "unassigned") {
-      // over.id is een participant, zoek zijn container
       overContainer = findContainer(Number(overId));
     }
 
     if (!overContainer || activeContainer === overContainer) return;
 
-    // Haal de participant op uit de juiste container
     const getParticipant = (id: number): Participant | undefined => {
       const fromUnassigned = unassigned.find((p) => p.id === id);
       if (fromUnassigned) return fromUnassigned;
@@ -292,31 +368,43 @@ export default function TournamentGroups({ tournament, isOwner = false }: Tourna
     setUnassigned([]);
   };
 
-  const handleSave = () => {
-    console.log("Saving groups:", groups);
-    toast({
-      title: "Groepen opgeslagen!",
-      description: "De groepsindeling is opgeslagen.",
-    });
+  const handleSave = async () => {
+    try {
+      await tournamentAPI.saveGroups(tournament.id, groups);
+      toast({
+        title: "Groepen opgeslagen!",
+        description: "De groepsindeling is opgeslagen.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Fout bij opslaan",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
     <div className="pt-4 space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between gap-3">
         <h2 className="text-3xl font-bold">Groepsfase</h2>
         {isOwner && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleAutoDistribute}>
               Automatisch verdelen
             </Button>
-            <Button variant="outline" size="sm" onClick={handleRemoveGroup} disabled={groups.length <= 1}>
-              <Minus className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleAddGroup}>
-              <Plus className="h-4 w-4" />
-              Groep
-            </Button>
+            {!isMobile && (
+              <>
+                <Button variant="outline" size="sm" onClick={handleRemoveGroup} disabled={groups.length <= 1}>
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleAddGroup}>
+                  <Plus className="h-4 w-4" />
+                  Groep
+                </Button>
+              </>
+            )}
             <Button size="sm" onClick={handleSave}>
               <Save className="mr-2 h-4 w-4" />
               Opslaan
@@ -325,64 +413,101 @@ export default function TournamentGroups({ tournament, isOwner = false }: Tourna
         )}
       </div>
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDragEnd={handleDragEnd}
-      >
-        {/* Unassigned participants */}
-        {unassigned.length > 0 && (
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Users className="h-4 w-4" />
-                Niet ingedeeld
-                <Badge variant="outline">{unassigned.length}</Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SortableContext
-                id="unassigned"
-                items={unassigned.map((p) => p.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                <div id="unassigned" className="flex flex-wrap gap-2">
+      {/* Mobile: simpele weergave zonder drag & drop */}
+      {isMobile ? (
+        <div className="space-y-4">
+          {unassigned.length > 0 && (
+            <Card className="w-full border border-border">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  Niet ingedeeld
+                  <Badge variant="outline">{unassigned.length}</Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
                   {unassigned.map((participant) => (
-                    <SortableParticipant
+                    <div
                       key={participant.id}
-                      participant={participant}
-                    />
+                      className="flex items-center gap-2 p-2 rounded-lg border bg-background"
+                    >
+                      <span className="text-sm font-medium">{participant.name}</span>
+                      {participant.user_id && (
+                        <Badge variant="outline" className="text-xs ml-auto">
+                          DartsZone
+                        </Badge>
+                      )}
+                    </div>
                   ))}
                 </div>
-              </SortableContext>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Groups */}
-        <div className="flex flex-wrap gap-4">
-          {groups.map((group) => (
-            <GroupContainer
-              key={group.id}
-              group={group}
-              isOwner={isOwner}
-              onRename={handleRenameGroup}
-            />
-          ))}
-        </div>
-
-        {/* Drag overlay */}
-        <DragOverlay>
-          {activeParticipant && (
-            <div className="flex items-center gap-2 p-2 rounded-lg border bg-background shadow-lg opacity-90">
-              <GripVertical className="h-4 w-4 text-muted-foreground" />
-              <span className="text-sm font-medium">{activeParticipant.name}</span>
-            </div>
+              </CardContent>
+            </Card>
           )}
-        </DragOverlay>
-      </DndContext>
+          <div className="grid grid-cols-1 gap-4">
+            {groups.map((group) => (
+              <MobileGroupCard key={group.id} group={group} />
+            ))}
+          </div>
+        </div>
+      ) : (
+        /* Desktop: drag & drop */
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+        >
+          {unassigned.length > 0 && (
+            <Card className="w-full border border-border">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Users className="h-4 w-4" />
+                  Niet ingedeeld
+                  <Badge variant="outline">{unassigned.length}</Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <SortableContext
+                  id="unassigned"
+                  items={unassigned.map((p) => p.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div id="unassigned" className="flex flex-wrap gap-2">
+                    {unassigned.map((participant) => (
+                      <SortableParticipant
+                        key={participant.id}
+                        participant={participant}
+                      />
+                    ))}
+                  </div>
+                </SortableContext>
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {groups.map((group) => (
+              <GroupContainer
+                key={group.id}
+                group={group}
+                isOwner={isOwner}
+                onRename={handleRenameGroup}
+              />
+            ))}
+          </div>
+
+          <DragOverlay>
+            {activeParticipant && (
+              <div className="flex items-center gap-2 p-2 rounded-lg border bg-background shadow-lg opacity-90">
+                <GripVertical className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-medium">{activeParticipant.name}</span>
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+      )}
     </div>
   );
 }

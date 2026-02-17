@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
+use App\Models\TournamentGroup;
+use App\Models\TournamentGroupParticipant;
 
 class TournamentController extends Controller
 {
@@ -100,7 +102,12 @@ class TournamentController extends Controller
 
     public function show(Request $request, $id)
     {
-        $tournament = Tournament::with(['address', 'user', 'participants.user'])->findOrFail($id);
+        $tournament = Tournament::with([
+            'address',
+            'user',
+            'participants',
+            'groups.groupParticipants.participant'
+        ])->findOrFail($id);
 
         $isOwner = false;
         if ($request->user()) {
@@ -262,5 +269,55 @@ class TournamentController extends Controller
         return response()->json([
             'message' => 'Deelnemer verwijderd'
         ]);
+    }
+
+    public function saveGroups(Request $request, $id)
+    {
+        $tournament = Tournament::findOrFail($id);
+
+        // Alleen owner mag groepen opslaan
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'groups' => 'required|array',
+            'groups.*.name' => 'required|string|max:255',
+            'groups.*.participants' => 'array',
+            'groups.*.participants.*.id' => 'required|exists:tournament_participants,id',
+        ]);
+
+        try {
+            // Verwijder bestaande groepen
+            TournamentGroup::where('tournament_id', $id)->delete();
+
+            // Maak nieuwe groepen aan
+            foreach ($validated['groups'] as $groupData) {
+                $group = TournamentGroup::create([
+                    'tournament_id' => $id,
+                    'name' => $groupData['name'],
+                ]);
+
+                // Voeg participants toe aan groep
+                foreach ($groupData['participants'] ?? [] as $participant) {
+                    TournamentGroupParticipant::create([
+                        'group_id' => $group->id,
+                        'participant_id' => $participant['id'],
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'message' => 'Groepen opgeslagen',
+                'groups' => TournamentGroup::where('tournament_id', $id)
+                    ->with('groupParticipants.participant')
+                    ->get(),
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Er is een fout opgetreden',
+                'error' => $e->getMessage()
+            ], 500);
+        }
     }
 }

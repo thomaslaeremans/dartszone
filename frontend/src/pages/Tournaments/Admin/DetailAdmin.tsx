@@ -40,7 +40,7 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
 
       {/* Tournament Info */}
       <div>
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between mb-2">
           <h1 className="text-4xl font-bold">{tournament.name}</h1>
           <Badge className="bg-blue-500">Admin weergave</Badge>
         </div>

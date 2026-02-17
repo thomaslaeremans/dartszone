@@ -30,6 +30,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tournaments', [TournamentController::class, 'store']); // create tornooi
     Route::get('/tournaments/{id}', [TournamentController::class, 'show']); // detailpagina tornooi
     Route::put('/tournaments/{id}', [TournamentController::class, 'update']); // update tornooi instellingen
+    Route::post('/tournaments/{id}/groups', [TournamentController::class, 'saveGroups']); // Groepen opslagen
 
     // Participant routes
     Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);
