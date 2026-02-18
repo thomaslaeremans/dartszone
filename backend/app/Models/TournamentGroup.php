@@ -11,6 +11,8 @@ class TournamentGroup extends Model
     protected $fillable = [
         'tournament_id',
         'name',
+        'legs',
+        'start_score',
     ];
 
     public function tournament(): BelongsTo
@@ -21,5 +23,10 @@ class TournamentGroup extends Model
     public function groupParticipants(): HasMany
     {
         return $this->hasMany(TournamentGroupParticipant::class, 'group_id');
+    }
+
+    public function matches(): HasMany
+    {
+        return $this->hasMany(GroupMatch::class, 'group_id');
     }
 }

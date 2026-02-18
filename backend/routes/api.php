@@ -31,6 +31,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/tournaments/{id}', [TournamentController::class, 'show']); // detailpagina tornooi
     Route::put('/tournaments/{id}', [TournamentController::class, 'update']); // update tornooi instellingen
     Route::post('/tournaments/{id}/groups', [TournamentController::class, 'saveGroups']); // Groepen opslagen
+    Route::post('/tournaments/{id}/generate-matches', [TournamentController::class, 'generateGroupMatches']); // Wedstrijden groepsfase genereren
+    Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']); // groepsfase starten
+
 
     // Participant routes
     Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);

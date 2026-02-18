@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use App\Models\TournamentGroup;
 use App\Models\TournamentGroupParticipant;
+use App\Models\GroupMatch;
+use Illuminate\Support\Facades\DB;
 
 class TournamentController extends Controller
 {
@@ -106,7 +108,10 @@ class TournamentController extends Controller
             'address',
             'user',
             'participants',
-            'groups.groupParticipants.participant'
+            'groups.groupParticipants.participant',
+            'groups.matches.player1',
+            'groups.matches.player2',
+            'groups.matches.winner'
         ])->findOrFail($id);
 
         $isOwner = false;
@@ -275,7 +280,6 @@ class TournamentController extends Controller
     {
         $tournament = Tournament::findOrFail($id);
 
-        // Alleen owner mag groepen opslaan
         if ($tournament->user_id !== $request->user()->id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
@@ -285,20 +289,22 @@ class TournamentController extends Controller
             'groups.*.name' => 'required|string|max:255',
             'groups.*.participants' => 'array',
             'groups.*.participants.*.id' => 'required|exists:tournament_participants,id',
+            'settings' => 'required|array',
+            'settings.legs' => 'required|integer',
+            'settings.startScore' => 'required|integer',
         ]);
 
         try {
-            // Verwijder bestaande groepen
             TournamentGroup::where('tournament_id', $id)->delete();
 
-            // Maak nieuwe groepen aan
             foreach ($validated['groups'] as $groupData) {
                 $group = TournamentGroup::create([
                     'tournament_id' => $id,
                     'name' => $groupData['name'],
+                    'legs' => $validated['settings']['legs'],
+                    'start_score' => $validated['settings']['startScore'],
                 ]);
 
-                // Voeg participants toe aan groep
                 foreach ($groupData['participants'] ?? [] as $participant) {
                     TournamentGroupParticipant::create([
                         'group_id' => $group->id,
@@ -319,5 +325,187 @@ class TournamentController extends Controller
                 'error' => $e->getMessage()
             ], 500);
         }
+    }
+
+    public function generateGroupMatches(Request $request, $id)
+    {
+        $tournament = Tournament::with('groups.groupParticipants.participant')->findOrFail($id);
+
+        // Alleen owner mag matches genereren
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        try {
+            $matchesGenerated = 0;
+
+            foreach ($tournament->groups as $group) {
+                // Verwijder oude matches als ze er zijn
+                GroupMatch::where('group_id', $group->id)->delete();
+
+                $participants = $group->groupParticipants->pluck('participant')->all();
+                $participantCount = count($participants);
+
+                if ($participantCount < 2) {
+                    continue; // Skip groepen met minder dan 2 spelers
+                }
+
+                // Round-robin: iedereen speelt tegen iedereen
+                $matchNumber = 1;
+                for ($i = 0; $i < $participantCount; $i++) {
+                    for ($j = $i + 1; $j < $participantCount; $j++) {
+                        GroupMatch::create([
+                            'group_id' => $group->id,
+                            'player1_id' => $participants[$i]->id,
+                            'player2_id' => $participants[$j]->id,
+                            'match_number' => $matchNumber,
+                            'status' => 'scheduled',
+                        ]);
+                        $matchNumber++;
+                        $matchesGenerated++;
+                    }
+                }
+            }
+
+            return response()->json([
+                'message' => 'Wedstrijdschema gegenereerd',
+                'matches_generated' => $matchesGenerated,
+                'groups' => TournamentGroup::where('tournament_id', $id)
+                    ->with(['matches.player1', 'matches.player2', 'matches.winner'])
+                    ->get(),
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Match generation error:', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+
+            return response()->json([
+                'message' => 'Er is een fout opgetreden',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function startGroupStage(Request $request, $id)
+    {
+        $tournament = Tournament::with('groups.groupParticipants.participant')->findOrFail($id);
+
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        if ($tournament->status !== 'upcoming') {
+            return response()->json(['message' => 'Tournament is already started or completed'], 400);
+        }
+
+        if ($tournament->groups->isEmpty()) {
+            return response()->json(['message' => 'Geen groepen aangemaakt'], 400);
+        }
+
+        $totalParticipants = $tournament->participants->count();
+        $assignedParticipants = $tournament->groups->sum(function ($group) {
+            return $group->groupParticipants->count();
+        });
+
+        if ($totalParticipants !== $assignedParticipants) {
+            return response()->json(['message' => 'Niet alle spelers zijn ingedeeld'], 400);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            $tournament->update(['status' => 'ongoing']);
+
+            $matchesGenerated = 0;
+
+            foreach ($tournament->groups as $group) {
+                GroupMatch::where('group_id', $group->id)->delete();
+
+                $participants = $group->groupParticipants->pluck('participant')->all();
+                $participantCount = count($participants);
+
+                if ($participantCount < 2) {
+                    continue;
+                }
+
+                // Berger tables algorithm voor balanced scheduling
+                $matches = $this->generateBalancedRoundRobin($participants);
+
+                $matchNumber = 1;
+                foreach ($matches as $match) {
+                    GroupMatch::create([
+                        'group_id' => $group->id,
+                        'player1_id' => $match[0]->id,
+                        'player2_id' => $match[1]->id,
+                        'match_number' => $matchNumber,
+                        'status' => 'scheduled',
+                    ]);
+                    $matchNumber++;
+                    $matchesGenerated++;
+                }
+            }
+
+            DB::commit();
+
+            $tournament = Tournament::with([
+                'address',
+                'user',
+                'participants',
+                'groups.groupParticipants.participant',
+                'groups.matches.player1',
+                'groups.matches.player2',
+                'groups.matches.winner'
+            ])->findOrFail($id);
+
+            return response()->json([
+                'message' => 'Groepsfase gestart!',
+                'matches_generated' => $matchesGenerated,
+                'tournament' => $tournament,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'message' => 'Er is een fout opgetreden',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Generate balanced round-robin schedule using circle method
+     * Zorgt dat spelers niet direct achter elkaar spelen
+     */
+    private function generateBalancedRoundRobin(array $participants)
+    {
+        $n = count($participants);
+        $matches = [];
+
+        // Als oneven aantal, voeg dummy speler toe
+        if ($n % 2 !== 0) {
+            $participants[] = null; // dummy voor bye
+            $n++;
+        }
+
+        // Circle method
+        for ($round = 0; $round < $n - 1; $round++) {
+            for ($i = 0; $i < $n / 2; $i++) {
+                $home = ($round + $i) % ($n - 1);
+                $away = ($n - 1 - $i + $round) % ($n - 1);
+
+                // Als i == 0, laatste speler speelt tegen roterende speler
+                if ($i == 0) {
+                    $away = $n - 1;
+                }
+
+                // Skip als één van beide een bye is
+                if ($participants[$home] !== null && $participants[$away] !== null) {
+                    $matches[] = [$participants[$home], $participants[$away]];
+                }
+            }
+        }
+
+        return $matches;
     }
 }

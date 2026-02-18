@@ -1,14 +1,16 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Settings, Users, GalleryHorizontalEnd, Network } from 'lucide-react';
+import { ArrowLeft, Settings, Users, GalleryHorizontalEnd, Network, Trophy } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import TournamentInfo from './TournamentInfo';
 import TournamentPlayers from './TournamentPlayers';
+import TournamentGroups from './TournamentGroups';
+import TournamentMatches from './TournamentMatches';
 import { Separator } from '@/components/ui/separator';
 import { useState } from 'react';
-import TournamentGroups from './TournamentGroups';
+import { tournamentAPI } from '@/services/tournamentService';
+import { useToast } from '@/hooks/use-toast';
 
 interface TournamentDetailAdminProps {
   tournament: any;
@@ -17,16 +19,44 @@ interface TournamentDetailAdminProps {
 
 export default function TournamentDetailAdmin({ tournament, onUpdate }: TournamentDetailAdminProps) {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("info");
+  const [isStarting, setIsStarting] = useState(false);
+
+  const handleStartGroupStage = async () => {
+    setIsStarting(true);
+    try {
+      const result = await tournamentAPI.startGroupStage(tournament.id);
+      toast({
+        title: "Groepsfase gestart!",
+        description: `${result.matches_generated} wedstrijden aangemaakt.`,
+      });
+      onUpdate?.(); // Refresh tournament
+      setActiveTab("matches"); // Ga naar matches tab
+    } catch (error: any) {
+      toast({
+        title: "Fout bij starten",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    } finally {
+      setIsStarting(false);
+    }
+  };
 
   // Bouw beschikbare tabs dynamisch op
-  const tabs = [
+const tabs = [
+  ...(tournament.status === 'upcoming' ? [
     { value: "info", label: "Instellingen", icon: <Settings className='w-3 h-3' /> },
     { value: "players", label: "Deelnemers", icon: <Users className='w-3 h-3' /> },
-    ...(tournament.has_group_stage ? [{ value: "groups", label: "Groepsfase", icon: <GalleryHorizontalEnd className='w-3 h-3' /> }] : []),
-    { value: "knockout", label: "Knockout", icon: <Network className='w-3 h-3' /> },
-    ...(tournament.has_consolation_knockout ? [{ value: "consolation", label: "Troost Knockout", icon: <Network className='w-3 h-3' /> }] : []),
-  ];
+  ] : []),
+  // Groepsfase tab alleen tonen als tournament nog upcoming is
+  ...(tournament.has_group_stage && tournament.status === 'upcoming' ? [{ value: "groups", label: "Groepsfase", icon: <GalleryHorizontalEnd className='w-3 h-3' /> }] : []),
+  // Wedstrijden tab alleen tonen als tournament gestart is
+  ...(tournament.status !== 'upcoming' && tournament.has_group_stage ? [{ value: "matches", label: "Wedstrijden", icon: <Trophy className='w-3 h-3' /> }] : []),
+  { value: "knockout", label: "Knockout", icon: <Network className='w-3 h-3' /> },
+  ...(tournament.has_consolation_knockout ? [{ value: "consolation", label: "Troost Knockout", icon: <Network className='w-3 h-3' /> }] : []),
+];
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
@@ -42,7 +72,15 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
       <div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between mb-2">
           <h1 className="text-4xl font-bold">{tournament.name}</h1>
-          <Badge className="bg-blue-500">Admin weergave</Badge>
+          {tournament.status === 'upcoming' && tournament.groups && tournament.groups.length > 0 && (
+            <Button 
+              className='bg-green-600 hover:bg-green-700' 
+              onClick={handleStartGroupStage}
+              disabled={isStarting}
+            >
+              {isStarting ? 'Bezig...' : 'Start Groepsfase'}
+            </Button>
+          )}
         </div>
         {tournament.description && (
           <p className="text-muted-foreground">{tournament.description}</p>
@@ -51,7 +89,6 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
 
       {/* Tabs Section */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-
         {/* Desktop: normale tabs */}
         <TabsList className="hidden md:inline-flex">
           {tabs.map((tab) => (
@@ -89,12 +126,19 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
         <Separator className='mt-2' />
 
         <TabsContent value="info">
-          <TournamentInfo tournament={tournament} isOwner={true}/>
+          <TournamentInfo tournament={tournament} isOwner={true} />
         </TabsContent>
         <TabsContent value="players">
           <TournamentPlayers tournament={tournament} isOwner={true} />
         </TabsContent>
-        <TabsContent value="groups"><TournamentGroups tournament={tournament} isOwner={true}/></TabsContent>
+        <TabsContent value="groups">
+          <TournamentGroups tournament={tournament} isOwner={true} onUpdate={onUpdate}/>
+        </TabsContent>
+        {tournament.status !== 'upcoming' && (
+          <TabsContent value="matches">
+            <TournamentMatches tournament={tournament} isOwner={true} />
+          </TabsContent>
+        )}
         <TabsContent value="knockout">Knockout</TabsContent>
         <TabsContent value="consolation">Troost knockout</TabsContent>
       </Tabs>

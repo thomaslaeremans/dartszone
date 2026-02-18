@@ -41,7 +41,7 @@ export const tournamentAPI = {
     return response.data;
   },
 
-    update: async (id: number, data: any) => {
+  update: async (id: number, data: any) => {
     const response = await api.put(`/tournaments/${id}`, data);
     return response.data;
   },
@@ -56,8 +56,18 @@ export const tournamentAPI = {
     return response.data;
   },
 
-  saveGroups: async (tournamentId: number, groups: any[]) => {
-    const response = await api.post(`/tournaments/${tournamentId}/groups`, { groups });
+  saveGroups: async (tournamentId: number, data: { groups: any[]; settings: { legs: number; startScore: number } }) => {
+    const response = await api.post(`/tournaments/${tournamentId}/groups`, data);
     return response.data;
-},
+  },
+
+  generateGroupMatches: async (tournamentId: number) => {
+    const response = await api.post(`/tournaments/${tournamentId}/generate-matches`);
+    return response.data;
+  },
+
+  startGroupStage: async (tournamentId: number) => {
+    const response = await api.post(`/tournaments/${tournamentId}/start-group-stage`);
+    return response.data;
+  },
 };

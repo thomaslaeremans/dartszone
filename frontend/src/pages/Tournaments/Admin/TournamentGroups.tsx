@@ -24,6 +24,8 @@ import { Input } from "@/components/ui/input";
 import { GripVertical, Users, Plus, Minus, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { tournamentAPI } from "@/services/tournamentService";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface Participant {
   id: number;
@@ -45,12 +47,15 @@ interface TournamentGroupsProps {
     groups?: {
       id: number;
       name: string;
+      legs?: number;
+      start_score?: number;
       group_participants: {
         participant: Participant;
       }[];
     }[];
   };
   isOwner?: boolean;
+  onUpdate?: () => void;
 }
 
 function useIsMobile() {
@@ -211,44 +216,45 @@ function MobileGroupCard({ group }: { group: Group }) {
   );
 }
 
-export default function TournamentGroups({ tournament, isOwner = false }: TournamentGroupsProps) {
+export default function TournamentGroups({ tournament, isOwner = false, onUpdate }: TournamentGroupsProps) {
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
   const initializeGroups = (): { groups: Group[]; unassigned: Participant[] } => {
-    // Als er al groepen zijn opgeslagen, gebruik die
     if (tournament.groups && tournament.groups.length > 0) {
-        const savedGroups: Group[] = tournament.groups.map((g: any) => ({
-            id: `group-${g.id}`,
-            name: g.name,
-            participants: g.group_participants.map((gp: any) => gp.participant),
-        }));
+      const savedGroups: Group[] = tournament.groups.map((g: any) => ({
+        id: `group-${g.id}`,
+        name: g.name,
+        participants: g.group_participants.map((gp: any) => gp.participant),
+      }));
 
-        // Bepaal welke participants nog niet ingedeeld zijn
-        const assignedIds = savedGroups.flatMap((g) => g.participants.map((p) => p.id));
-        const unassignedParticipants = (tournament.participants || []).filter(
-            (p: any) => !assignedIds.includes(p.id)
-        );
+      const assignedIds = savedGroups.flatMap((g) => g.participants.map((p) => p.id));
+      const unassignedParticipants = (tournament.participants || []).filter(
+        (p: any) => !assignedIds.includes(p.id)
+      );
 
-        return {
-            groups: savedGroups,
-            unassigned: unassignedParticipants,
-        };
+      return {
+        groups: savedGroups,
+        unassigned: unassignedParticipants,
+      };
     }
 
-    // Geen groepen opgeslagen, start met lege groepen
     return {
-        groups: [
-            { id: "group-1", name: "Groep A", participants: [] },
-            { id: "group-2", name: "Groep B", participants: [] },
-        ],
-        unassigned: tournament.participants || [],
+      groups: [
+        { id: "group-1", name: "Groep A", participants: [] },
+        { id: "group-2", name: "Groep B", participants: [] },
+      ],
+      unassigned: tournament.participants || [],
     };
-};
+  };
 
   const [groups, setGroups] = useState<Group[]>(initializeGroups().groups);
   const [unassigned, setUnassigned] = useState<Participant[]>(initializeGroups().unassigned);
   const [activeParticipant, setActiveParticipant] = useState<Participant | null>(null);
+  const [groupSettings, setGroupSettings] = useState({
+    legs: tournament.groups?.[0]?.legs || 1,
+    startScore: tournament.groups?.[0]?.start_score || 501,
+  });
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -370,11 +376,15 @@ export default function TournamentGroups({ tournament, isOwner = false }: Tourna
 
   const handleSave = async () => {
     try {
-      await tournamentAPI.saveGroups(tournament.id, groups);
+      await tournamentAPI.saveGroups(tournament.id, {
+        groups,
+        settings: groupSettings
+      });
       toast({
         title: "Groepen opgeslagen!",
-        description: "De groepsindeling is opgeslagen.",
+        description: "De groepsindeling en instellingen zijn opgeslagen.",
       });
+      onUpdate?.();
     } catch (error: any) {
       toast({
         title: "Fout bij opslaan",
@@ -386,7 +396,6 @@ export default function TournamentGroups({ tournament, isOwner = false }: Tourna
 
   return (
     <div className="pt-4 space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between gap-3">
         <h2 className="text-3xl font-bold">Groepsfase</h2>
         {isOwner && (
@@ -413,7 +422,54 @@ export default function TournamentGroups({ tournament, isOwner = false }: Tourna
         )}
       </div>
 
-      {/* Mobile: simpele weergave zonder drag & drop */}
+      {isOwner && (
+        <Card className="border border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Game instellingen</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="legs">Best of (Legs)</Label>
+                <Select
+                  value={String(groupSettings.legs)}
+                  onValueChange={(value) => setGroupSettings({ ...groupSettings, legs: Number(value) })}
+                >
+                  <SelectTrigger id="legs" className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">Best of 1</SelectItem>
+                    <SelectItem value="3">Best of 3</SelectItem>
+                    <SelectItem value="5">Best of 5</SelectItem>
+                    <SelectItem value="7">Best of 7</SelectItem>
+                    <SelectItem value="9">Best of 9</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="startScore">Startscore</Label>
+                <Select
+                  value={String(groupSettings.startScore)}
+                  onValueChange={(value) => setGroupSettings({ ...groupSettings, startScore: Number(value) })}
+                >
+                  <SelectTrigger id="startScore" className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="170">170</SelectItem>
+                    <SelectItem value="301">301</SelectItem>
+                    <SelectItem value="501">501</SelectItem>
+                    <SelectItem value="701">701</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {isMobile ? (
         <div className="space-y-4">
           {unassigned.length > 0 && (
@@ -451,7 +507,6 @@ export default function TournamentGroups({ tournament, isOwner = false }: Tourna
           </div>
         </div>
       ) : (
-        /* Desktop: drag & drop */
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
