@@ -1,7 +1,14 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Users, Trophy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Users, Trophy, Edit } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { tournamentAPI } from "@/services/tournamentService";
 
 interface Match {
   id: number;
@@ -17,6 +24,7 @@ interface Match {
 interface Group {
   id: number;
   name: string;
+  legs?: number;
   matches?: Match[];
   group_participants?: Array<{
     participant: {
@@ -44,9 +52,16 @@ interface TournamentMatchesProps {
     groups?: Group[];
   };
   isOwner?: boolean;
+  onUpdate?: () => void;
 }
 
-export default function TournamentMatches({ tournament, isOwner = false }: TournamentMatchesProps) {
+export default function TournamentMatches({ tournament, isOwner = false, onUpdate }: TournamentMatchesProps) {
+  const { toast } = useToast();
+  const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
+  const [player1Score, setPlayer1Score] = useState(0);
+  const [player2Score, setPlayer2Score] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'scheduled':
@@ -65,7 +80,6 @@ export default function TournamentMatches({ tournament, isOwner = false }: Tourn
 
     const standings: Record<number, Standing> = {};
 
-    // Initialiseer standings voor alle spelers
     group.group_participants.forEach(({ participant }) => {
       standings[participant.id] = {
         player_id: participant.id,
@@ -80,7 +94,6 @@ export default function TournamentMatches({ tournament, isOwner = false }: Tourn
       };
     });
 
-    // Bereken stats uit afgelopen matches met geldige winner
     group.matches
       .filter(match => match.status === 'completed' && match.winner && match.winner.id)
       .forEach(match => {
@@ -89,17 +102,14 @@ export default function TournamentMatches({ tournament, isOwner = false }: Tourn
 
         if (!p1 || !p2 || !match.winner) return;
 
-        // Update gespeelde matches
         p1.played++;
         p2.played++;
 
-        // Update legs
         p1.legs_for += match.player1_legs_won;
         p1.legs_against += match.player2_legs_won;
         p2.legs_for += match.player2_legs_won;
         p2.legs_against += match.player1_legs_won;
 
-        // Update wins/losses en punten (3 punten per winst)
         if (match.winner.id === match.player1.id) {
           p1.won++;
           p1.points += 3;
@@ -111,17 +121,118 @@ export default function TournamentMatches({ tournament, isOwner = false }: Tourn
         }
       });
 
-    // Bereken leg verschil
     Object.values(standings).forEach(s => {
       s.legs_diff = s.legs_for - s.legs_against;
     });
 
-    // Sorteer: eerst op punten, dan leg verschil, dan legs voor
-    return Object.values(standings).sort((a, b) => {
+    // Sorteer met onderling resultaat bij gelijke punten
+    const sorted = Object.values(standings).sort((a, b) => {
+      // 1. Eerst op punten
       if (b.points !== a.points) return b.points - a.points;
+      
+      // 2. Bij gelijke punten: check onderling resultaat EERST
+      const headToHead = group.matches?.find(m => 
+        m.status === 'completed' && 
+        m.winner &&
+        ((m.player1.id === a.player_id && m.player2.id === b.player_id) ||
+         (m.player1.id === b.player_id && m.player2.id === a.player_id))
+      );
+      
+      if (headToHead && headToHead.winner) {
+        if (headToHead.winner.id === a.player_id) return -1;
+        if (headToHead.winner.id === b.player_id) return 1;
+      }
+      
+      // 3. Dan pas leg verschil
       if (b.legs_diff !== a.legs_diff) return b.legs_diff - a.legs_diff;
+      
+      // 4. Dan legs voor
       return b.legs_for - a.legs_for;
     });
+
+    return sorted;
+  };
+
+  const handleOpenScoreDialog = (match: Match) => {
+    setSelectedMatch(match);
+    setPlayer1Score(match.player1_legs_won || 0);
+    setPlayer2Score(match.player2_legs_won || 0);
+  };
+
+  const handleCloseScoreDialog = () => {
+    setSelectedMatch(null);
+    setPlayer1Score(0);
+    setPlayer2Score(0);
+  };
+
+  const handleSaveScore = async () => {
+    if (!selectedMatch) return;
+
+    // Validatie: scores kunnen niet gelijk zijn
+    if (player1Score === player2Score) {
+      toast({
+        title: "Ongeldige score",
+        description: "Er moet een winnaar zijn, scores kunnen niet gelijk zijn.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Haal de groep op om best-of setting te krijgen
+    const group = tournament.groups?.find(g => 
+      g.matches?.some(m => m.id === selectedMatch.id)
+    );
+
+    // Best of X betekent: first to (X+1)/2 legs
+    // Best of 3 = first to 2, Best of 5 = first to 3, etc.
+    const legsToWin = group?.legs ? Math.ceil(group.legs / 2) : 1;
+    const maxPossibleScore = legsToWin;
+
+    // Validatie: check of scores niet te hoog zijn
+    if (player1Score > maxPossibleScore || player2Score > maxPossibleScore) {
+      toast({
+        title: "Ongeldige score",
+        description: `Maximum score is ${maxPossibleScore} (Best of ${group?.legs || 1})`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validatie: minstens één speler moet legsToWin hebben
+    if (player1Score < legsToWin && player2Score < legsToWin) {
+      toast({
+        title: "Ongeldige score",
+        description: `Eén speler moet ${legsToWin} legs winnen (Best of ${group?.legs || 1})`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      await tournamentAPI.updateMatchScore(
+        tournament.id,
+        selectedMatch.id,
+        player1Score,
+        player2Score
+      );
+
+      toast({
+        title: "Score opgeslagen!",
+        description: "De matchscore is bijgewerkt.",
+      });
+
+      handleCloseScoreDialog();
+      onUpdate?.();
+    } catch (error: any) {
+      toast({
+        title: "Fout bij opslaan",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (!tournament.groups || tournament.groups.length === 0) {
@@ -262,8 +373,17 @@ export default function TournamentMatches({ tournament, isOwner = false }: Tourn
                             </div>
                           </div>
 
-                          <div className="ml-3 flex-shrink-0">
+                          <div className="ml-3 flex items-center gap-2">
                             {getStatusBadge(match.status)}
+                            {isOwner && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleOpenScoreDialog(match)}
+                              >
+                                <Edit className="h-3 w-3" />
+                              </Button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -275,6 +395,55 @@ export default function TournamentMatches({ tournament, isOwner = false }: Tourn
           </Card>
         );
       })}
+
+      {/* Score Dialog */}
+      <Dialog open={!!selectedMatch} onOpenChange={(open) => !open && handleCloseScoreDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Score ingeven</DialogTitle>
+            <DialogDescription>
+              Match {selectedMatch?.match_number}: {selectedMatch?.player1.name} vs {selectedMatch?.player2.name}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="player1">{selectedMatch?.player1.name}</Label>
+              <Input
+                id="player1"
+                type="number"
+                min="0"
+                value={player1Score}
+                onChange={(e) => setPlayer1Score(parseInt(e.target.value) || 0)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="player2">{selectedMatch?.player2.name}</Label>
+              <Input
+                id="player2"
+                type="number"
+                min="0"
+                value={player2Score}
+                onChange={(e) => setPlayer2Score(parseInt(e.target.value) || 0)}
+              />
+            </div>
+
+            {player1Score === player2Score && player1Score > 0 && (
+              <p className="text-sm text-destructive">Er moet een winnaar zijn</p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={handleCloseScoreDialog}>
+              Annuleren
+            </Button>
+            <Button onClick={handleSaveScore} disabled={isSaving || player1Score === player2Score}>
+              {isSaving ? 'Bezig...' : 'Opslaan'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

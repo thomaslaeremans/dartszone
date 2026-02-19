@@ -23,26 +23,33 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
   const [activeTab, setActiveTab] = useState("info");
   const [isStarting, setIsStarting] = useState(false);
 
-  const handleStartGroupStage = async () => {
-    setIsStarting(true);
-    try {
-      const result = await tournamentAPI.startGroupStage(tournament.id);
-      toast({
-        title: "Groepsfase gestart!",
-        description: `${result.matches_generated} wedstrijden aangemaakt.`,
-      });
-      onUpdate?.(); // Refresh tournament
-      setActiveTab("matches"); // Ga naar matches tab
-    } catch (error: any) {
-      toast({
-        title: "Fout bij starten",
-        description: error.response?.data?.message || "Er is iets misgegaan",
-        variant: "destructive",
-      });
-    } finally {
-      setIsStarting(false);
+const handleStartGroupStage = async () => {
+  setIsStarting(true);
+  try {
+    const result = await tournamentAPI.startGroupStage(tournament.id);
+    toast({
+      title: "Groepsfase gestart!",
+      description: `${result.matches_generated} wedstrijden aangemaakt.`,
+    });
+    
+    // Refresh tournament data
+    if (onUpdate) {
+      await onUpdate();
     }
-  };
+    
+    // Ga naar matches tab
+    setActiveTab("matches");
+    
+  } catch (error: any) {
+    toast({
+      title: "Fout bij starten",
+      description: error.response?.data?.message || "Er is iets misgegaan",
+      variant: "destructive",
+    });
+  } finally {
+    setIsStarting(false);
+  }
+};;
 
   // Bouw beschikbare tabs dynamisch op
 const tabs = [
@@ -53,9 +60,10 @@ const tabs = [
   // Groepsfase tab alleen tonen als tournament nog upcoming is
   ...(tournament.has_group_stage && tournament.status === 'upcoming' ? [{ value: "groups", label: "Groepsfase", icon: <GalleryHorizontalEnd className='w-3 h-3' /> }] : []),
   // Wedstrijden tab alleen tonen als tournament gestart is
-  ...(tournament.status !== 'upcoming' && tournament.has_group_stage ? [{ value: "matches", label: "Wedstrijden", icon: <Trophy className='w-3 h-3' /> }] : []),
-  { value: "knockout", label: "Knockout", icon: <Network className='w-3 h-3' /> },
-  ...(tournament.has_consolation_knockout ? [{ value: "consolation", label: "Troost Knockout", icon: <Network className='w-3 h-3' /> }] : []),
+  ...(tournament.status !== 'upcoming' && tournament.has_group_stage ? [{ value: "matches", label: "Groepsfase", icon: <GalleryHorizontalEnd className='w-3 h-3' /> }] : []),
+  // knockout enkel tonen als tornooi bezig is en knockout bestaat
+  ...(tournament.status !== 'upcoming' ?[{ value: "knockout", label: "Knockout", icon: <Network className='w-3 h-3' /> }] : []),
+  ...(tournament.has_consolation_knockout && tournament.status !== 'upcoming' ? [{ value: "consolation", label: "Troost Knockout", icon: <Network className='w-3 h-3' /> }] : []),
 ];
 
   return (
@@ -136,7 +144,7 @@ const tabs = [
         </TabsContent>
         {tournament.status !== 'upcoming' && (
           <TabsContent value="matches">
-            <TournamentMatches tournament={tournament} isOwner={true} />
+            <TournamentMatches tournament={tournament} isOwner={true} onUpdate={onUpdate} />
           </TabsContent>
         )}
         <TabsContent value="knockout">Knockout</TabsContent>

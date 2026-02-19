@@ -70,4 +70,12 @@ export const tournamentAPI = {
     const response = await api.post(`/tournaments/${tournamentId}/start-group-stage`);
     return response.data;
   },
+
+  updateMatchScore: async (tournamentId: number, matchId: number, player1Legs: number, player2Legs: number) => {
+    const response = await api.put(`/tournaments/${tournamentId}/matches/${matchId}/score`, {
+      player1_legs_won: player1Legs,
+      player2_legs_won: player2Legs,
+    });
+    return response.data;
+  },
 };

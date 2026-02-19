@@ -508,4 +508,45 @@ class TournamentController extends Controller
 
         return $matches;
     }
+
+    public function updateMatchScore(Request $request, $id, $matchId)
+    {
+        $tournament = Tournament::findOrFail($id);
+
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'player1_legs_won' => 'required|integer|min:0',
+            'player2_legs_won' => 'required|integer|min:0',
+        ]);
+
+        $match = GroupMatch::where('id', $matchId)
+            ->whereHas('group', function ($query) use ($id) {
+                $query->where('tournament_id', $id);
+            })
+            ->firstOrFail();
+
+        // Bepaal winnaar
+        $winnerId = null;
+        if ($validated['player1_legs_won'] > $validated['player2_legs_won']) {
+            $winnerId = $match->player1_id;
+        } elseif ($validated['player2_legs_won'] > $validated['player1_legs_won']) {
+            $winnerId = $match->player2_id;
+        }
+
+        $match->update([
+            'player1_legs_won' => $validated['player1_legs_won'],
+            'player2_legs_won' => $validated['player2_legs_won'],
+            'winner_id' => $winnerId,
+            'status' => 'completed',
+            'played_at' => now(),
+        ]);
+
+        return response()->json([
+            'message' => 'Score bijgewerkt',
+            'match' => $match->load(['player1', 'player2', 'winner']),
+        ]);
+    }
 }

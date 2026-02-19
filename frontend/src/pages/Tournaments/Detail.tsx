@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { tournamentAPI } from '@/services/tournamentService';
 import TournamentDetailAdmin from '@/pages/Tournaments/Admin/DetailAdmin';
@@ -10,21 +10,22 @@ export default function TournamentDetail() {
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function fetchTournament() {
-      try {
-        const data = await tournamentAPI.getById(Number(id));
-        setTournament(data.tournament);
-        setIsOwner(data.isOwner);
-      } catch (error) {
-        console.error('Failed to fetch tournament:', error);
-      } finally {
-        setLoading(false);
-      }
+  // Verplaats fetchTournament naar buiten de useEffect met useCallback
+  const fetchTournament = useCallback(async () => {
+    try {
+      const data = await tournamentAPI.getById(Number(id));
+      setTournament(data.tournament);
+      setIsOwner(data.isOwner);
+    } catch (error) {
+      console.error('Failed to fetch tournament:', error);
+    } finally {
+      setLoading(false);
     }
-
-    fetchTournament();
   }, [id]);
+
+  useEffect(() => {
+    fetchTournament();
+  }, [fetchTournament]);
 
   if (loading) {
     return (
@@ -44,7 +45,7 @@ export default function TournamentDetail() {
 
   // Toon admin of visitor view
   return isOwner ? (
-    <TournamentDetailAdmin tournament={tournament} />
+    <TournamentDetailAdmin tournament={tournament} onUpdate={fetchTournament}/>
   ) : (
     <TournamentDetailVisitor tournament={tournament} />
   );

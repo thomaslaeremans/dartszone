@@ -220,6 +220,14 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
   const { toast } = useToast();
   const isMobile = useIsMobile();
 
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [unassigned, setUnassigned] = useState<Participant[]>([]);
+  const [activeParticipant, setActiveParticipant] = useState<Participant | null>(null);
+  const [groupSettings, setGroupSettings] = useState({
+    legs: 1,
+    startScore: 501,
+  });
+
   const initializeGroups = (): { groups: Group[]; unassigned: Participant[] } => {
     if (tournament.groups && tournament.groups.length > 0) {
       const savedGroups: Group[] = tournament.groups.map((g: any) => ({
@@ -248,13 +256,20 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
     };
   };
 
-  const [groups, setGroups] = useState<Group[]>(initializeGroups().groups);
-  const [unassigned, setUnassigned] = useState<Participant[]>(initializeGroups().unassigned);
-  const [activeParticipant, setActiveParticipant] = useState<Participant | null>(null);
-  const [groupSettings, setGroupSettings] = useState({
-    legs: tournament.groups?.[0]?.legs || 1,
-    startScore: tournament.groups?.[0]?.start_score || 501,
-  });
+  // Initialize/update when tournament data changes
+  useEffect(() => {
+    const initialized = initializeGroups();
+    setGroups(initialized.groups);
+    setUnassigned(initialized.unassigned);
+    
+    // Update settings
+    if (tournament.groups?.[0]) {
+      setGroupSettings({
+        legs: tournament.groups[0].legs || 1,
+        startScore: tournament.groups[0].start_score || 501,
+      });
+    }
+  }, [tournament]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -384,7 +399,11 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
         title: "Groepen opgeslagen!",
         description: "De groepsindeling en instellingen zijn opgeslagen.",
       });
-      onUpdate?.();
+      
+      // Trigger parent refresh
+      if (onUpdate) {
+        onUpdate();
+      }
     } catch (error: any) {
       toast({
         title: "Fout bij opslaan",
