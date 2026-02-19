@@ -78,4 +78,9 @@ export const tournamentAPI = {
     });
     return response.data;
   },
+
+  endGroupStage: async (tournamentId: number) => {
+    const response = await api.post(`/tournaments/${tournamentId}/end-group-stage`);
+    return response.data;
+  },
 };

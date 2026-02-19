@@ -61,6 +61,13 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
   const [player1Score, setPlayer1Score] = useState(0);
   const [player2Score, setPlayer2Score] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [showEndGroupStageDialog, setShowEndGroupStageDialog] = useState(false);
+  const [isEndingGroupStage, setIsEndingGroupStage] = useState(false);
+
+  // Check of alle matches compleet zijn
+  const allMatchesCompleted = tournament.groups?.every(g => 
+    g.matches?.every(m => m.status === 'completed')
+  ) || false;
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -235,6 +242,27 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
     }
   };
 
+  const handleEndGroupStage = async () => {
+    setIsEndingGroupStage(true);
+    try {
+      await tournamentAPI.endGroupStage(tournament.id);
+      toast({
+        title: "Groepsfase beëindigd!",
+        description: "Knockout schema wordt nu gegenereerd.",
+      });
+      setShowEndGroupStageDialog(false);
+      onUpdate?.();
+    } catch (error: any) {
+      toast({
+        title: "Fout bij beëindigen",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    } finally {
+      setIsEndingGroupStage(false);
+    }
+  };
+
   if (!tournament.groups || tournament.groups.length === 0) {
     return (
       <div className="pt-4">
@@ -263,7 +291,17 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
 
   return (
     <div className="pt-4 space-y-6">
-      <h2 className="text-3xl font-bold">Wedstrijdschema</h2>
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold">Wedstrijdschema</h2>
+        {isOwner && allMatchesCompleted && (
+          <Button 
+            onClick={() => setShowEndGroupStageDialog(true)}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            Groepsfase beëindigen
+          </Button>
+        )}
+      </div>
 
       {tournament.groups.map((group) => {
         const standings = calculateStandings(group);
@@ -440,6 +478,30 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
             </Button>
             <Button onClick={handleSaveScore} disabled={isSaving || player1Score === player2Score}>
               {isSaving ? 'Bezig...' : 'Opslaan'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* End Group Stage Dialog */}
+      <Dialog open={showEndGroupStageDialog} onOpenChange={setShowEndGroupStageDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Groepsfase beëindigen?</DialogTitle>
+            <DialogDescription>
+              Weet je zeker dat je de groepsfase wilt beëindigen? Hierna kunnen scores niet meer worden gewijzigd en wordt het knockout schema gegenereerd.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEndGroupStageDialog(false)}>
+              Annuleren
+            </Button>
+            <Button 
+              onClick={handleEndGroupStage} 
+              disabled={isEndingGroupStage}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {isEndingGroupStage ? 'Bezig...' : 'Beëindigen'}
             </Button>
           </DialogFooter>
         </DialogContent>
