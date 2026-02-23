@@ -6,6 +6,8 @@ import {
     User,
     Settings,
     LogOut,
+    Handshake,
+    Users
 } from "lucide-react";
 
 import {
@@ -20,12 +22,14 @@ import {
     SidebarHeader,
     SidebarFooter,
 } from "@/components/ui/sidebar";
-import { Avatar, AvatarFallback, AvatarImage, } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import logo from "@/assets/logo.png";
+import logoWhite from "@/assets/Logo-white.png";
+import icon from "@/assets/icon.png";
 import { useAuth } from "@/context/AuthContext";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-const menuItems = [
+const menuHomeItems = [
     {
         title: "Dashboard",
         url: "/dashboard",
@@ -41,6 +45,22 @@ const menuItems = [
         url: "/tournaments",
         icon: Trophy,
     },
+];
+
+const menuOnlineItems = [
+    {
+        title: "Online spelen",
+        url: "/Online-games",
+        icon: Handshake,
+    },
+    {
+        title: "Friends",
+        url: "/friends",
+        icon: Users,
+    },
+];
+
+const menuProfileItems = [
     {
         title: "Statistieken",
         url: "/statistics",
@@ -68,25 +88,71 @@ export function AppSidebar() {
     };
 
     return (
-        <Sidebar>
-            <SidebarHeader className="border-b px-6 h-16 flex items-left">
+        <Sidebar collapsible="icon">
+            <SidebarHeader className="px-3 h-16 flex items-left justify-center">
                 <div className="flex items-center gap-2">
-                    <img className="w-32" src={logo} alt="DartsZone Logo" />
+                      {/* Light mode logo */}
+                    <img
+                        className="w-32 group-data-[collapsible=icon]:hidden dark:hidden"
+                        src={logo}
+                        alt="DartsZone Logo"
+                    />
+                    {/* Dark mode logo */}
+                    <img
+                        className="w-32 group-data-[collapsible=icon]:hidden hidden dark:block"
+                        src={logoWhite} 
+                        alt="DartsZone Logo"
+                    />
+                     <img
+                        className="hidden w-32 group-data-[collapsible=icon]:block dark:hidden"
+                        src={icon}
+                        alt="DartsZone icon"
+                    />
                 </div>
             </SidebarHeader>
 
             <SidebarContent>
                 <SidebarGroup>
-                    <SidebarGroupLabel>Menu</SidebarGroupLabel>
+                    <SidebarGroupLabel>Home</SidebarGroupLabel>
                     <SidebarGroupContent>
-                        <SidebarMenu>
-                            {menuItems.map((item) => (
+                        <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+                            {menuHomeItems.map((item) => (
                                 <SidebarMenuItem key={item.title}>
-                                    <SidebarMenuButton asChild>
-                                        <Link to={item.url}>
-                                            <item.icon />
-                                            <span>{item.title}</span>
-                                        </Link>
+                                    <SidebarMenuButton tooltip={item.title} onClick={() => navigate(item.url)}>
+                                        <item.icon />
+                                        <span>{item.title}</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            ))}
+                        </SidebarMenu>
+                    </SidebarGroupContent>
+                </SidebarGroup>
+
+                <SidebarGroup>
+                    <SidebarGroupLabel>Online</SidebarGroupLabel>
+                    <SidebarGroupContent>
+                        <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+                            {menuOnlineItems.map((item) => (
+                                <SidebarMenuItem key={item.title}>
+                                    <SidebarMenuButton tooltip={item.title} onClick={() => navigate(item.url)}>
+                                        <item.icon />
+                                        <span>{item.title}</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            ))}
+                        </SidebarMenu>
+                    </SidebarGroupContent>
+                </SidebarGroup>
+
+                <SidebarGroup>
+                    <SidebarGroupLabel>My DartsZone</SidebarGroupLabel>
+                    <SidebarGroupContent>
+                        <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+                            {menuProfileItems.map((item) => (
+                                <SidebarMenuItem key={item.title}>
+                                    <SidebarMenuButton tooltip={item.title} onClick={() => navigate(item.url)}>
+                                        <item.icon />
+                                        <span>{item.title}</span>
                                     </SidebarMenuButton>
                                 </SidebarMenuItem>
                             ))}
@@ -95,30 +161,35 @@ export function AppSidebar() {
                 </SidebarGroup>
             </SidebarContent>
 
-            <SidebarFooter className="border-t p-4">
-  <SidebarMenu>
-    <SidebarMenuItem>
-      <div className="flex items-center gap-3 px-2 py-1.5">
-        {/* Avatar */}
-        <Avatar>
-            <AvatarImage src={`http://localhost:8000/storage/${user?.avatar}`} alt="User Avatar" />
-            <AvatarFallback>{user?.name?.charAt(0).toUpperCase()}</AvatarFallback>
-        </Avatar>
-        {/* User info */}
-        <div className="flex-1 min-w-0">
-          <p className="font-medium truncate">{user?.name}</p>
-          <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
-        </div>
-      </div>
-    </SidebarMenuItem>
-    <SidebarMenuItem>
-      <SidebarMenuButton onClick={handleLogout}>
-        <LogOut />
-        <span>Uitloggen</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  </SidebarMenu>
-</SidebarFooter>
+            <SidebarFooter className="mb-4">
+                <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+                    <SidebarMenuItem>
+                        <SidebarMenuButton tooltip={user?.name ?? ""} className="h-auto py-1.5 group-data-[collapsible=icon]:!pl-1">
+                            <Avatar className="shrink-0 w-6 h-6">
+                                <AvatarImage
+                                    src={`http://localhost:8000/storage/${user?.avatar}`}
+                                    alt="User Avatar"
+                                />
+                                <AvatarFallback>
+                                    {user?.name?.charAt(0).toUpperCase()}
+                                </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1 min-w-0">
+                                <p className="font-medium truncate">{user?.name}</p>
+                                <p className="text-xs text-muted-foreground truncate">
+                                    {user?.email}
+                                </p>
+                            </div>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton onClick={handleLogout} tooltip="Uitloggen">
+                            <LogOut />
+                            <span>Uitloggen</span>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarFooter>
         </Sidebar>
     );
 }

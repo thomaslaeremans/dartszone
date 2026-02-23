@@ -43,7 +43,7 @@ export default function RecentGames() {
     }
 
     return (
-        <div className="w-full">
+        <div className="overflow-x-auto max-w-full">
             <Table>
                 <TableHeader>
                     <TableRow>

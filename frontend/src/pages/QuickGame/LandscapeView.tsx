@@ -178,74 +178,74 @@ export default function LandscapeView({
     }
 
     function handleQuickScore(score: number) {
-    // visuele feedback
-    setInput(String(score));
+        // visuele feedback
+        setInput(String(score));
 
-    // Score mag niet hoger zijn dan resterende score
-    if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
-        setInput("");
-        return;
-    }
-
-    const newScore = scores[currentPlayer] - score;
-
-    // BUST RULES
-    if (newScore < 0 || newScore === 1) {
-        setTimeout(() => {
+        // Score mag niet hoger zijn dan resterende score
+        if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
             setInput("");
-            setCurrentPlayer((currentPlayer + 1) % settings.players.length);
-        }, 500);
-        return;
-    }
-
-    const updatedScores = [...scores];
-    updatedScores[currentPlayer] = newScore;
-    setScores(updatedScores);
-
-    const throwEntry = { player: currentPlayer, score };
-
-    const updatedHistory = [...history, throwEntry]; // ← DEZE BEVAT DE WINNENDE WORP
-    setHistory(updatedHistory);
-
-    const updatedMatchHistory = [...matchHistory, throwEntry]; // ← FIX
-    setMatchHistory(updatedMatchHistory);
-
-    if (newScore === 0) {
-        const updatedLegs = [...legsWon];
-        updatedLegs[currentPlayer]++;
-        setLegsWon(updatedLegs);
-
-        // ⭐ GEBRUIK updatedHistory (met winnende worp) in plaats van history!
-        const updatedLegsHistory = [...legsHistory, updatedHistory];
-        setLegsHistory(updatedLegsHistory);
-
-        if (updatedLegs[currentPlayer] >= legsToWin) {
-            navigate("/endgame", {
-                state: {
-                    winner: settings.players[currentPlayer],
-                    settings,
-                    legsWon: updatedLegs,
-                    scores: updatedScores,
-                    history: updatedMatchHistory,      // ← FIX: gebruik updatedMatchHistory
-                    legsHistory: updatedLegsHistory,   // ← FIX: gebruik updatedLegsHistory
-                },
-            });
             return;
         }
 
-        // ⭐ dan resetten
-        setScores([Number(settings.startScore), Number(settings.startScore)]);
-        setHistory([]);
-        setInput("");
-        setCurrentPlayer(0);
-        return;
-    }
+        const newScore = scores[currentPlayer] - score;
 
-    setTimeout(() => {
-        setCurrentPlayer((currentPlayer + 1) % settings.players.length);
-        setInput("");
-    }, 500);
-}
+        // BUST RULES
+        if (newScore < 0 || newScore === 1) {
+            setTimeout(() => {
+                setInput("");
+                setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+            }, 500);
+            return;
+        }
+
+        const updatedScores = [...scores];
+        updatedScores[currentPlayer] = newScore;
+        setScores(updatedScores);
+
+        const throwEntry = { player: currentPlayer, score };
+
+        const updatedHistory = [...history, throwEntry]; // ← DEZE BEVAT DE WINNENDE WORP
+        setHistory(updatedHistory);
+
+        const updatedMatchHistory = [...matchHistory, throwEntry]; // ← FIX
+        setMatchHistory(updatedMatchHistory);
+
+        if (newScore === 0) {
+            const updatedLegs = [...legsWon];
+            updatedLegs[currentPlayer]++;
+            setLegsWon(updatedLegs);
+
+            // ⭐ GEBRUIK updatedHistory (met winnende worp) in plaats van history!
+            const updatedLegsHistory = [...legsHistory, updatedHistory];
+            setLegsHistory(updatedLegsHistory);
+
+            if (updatedLegs[currentPlayer] >= legsToWin) {
+                navigate("/endgame", {
+                    state: {
+                        winner: settings.players[currentPlayer],
+                        settings,
+                        legsWon: updatedLegs,
+                        scores: updatedScores,
+                        history: updatedMatchHistory,      // ← FIX: gebruik updatedMatchHistory
+                        legsHistory: updatedLegsHistory,   // ← FIX: gebruik updatedLegsHistory
+                    },
+                });
+                return;
+            }
+
+            // ⭐ dan resetten
+            setScores([Number(settings.startScore), Number(settings.startScore)]);
+            setHistory([]);
+            setInput("");
+            setCurrentPlayer(0);
+            return;
+        }
+
+        setTimeout(() => {
+            setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+            setInput("");
+        }, 500);
+    }
 
     /* Gemiddelde berekenen */
     function getLegAverage(playerIndex: number) {
@@ -325,7 +325,7 @@ export default function LandscapeView({
                     {settings.players.map((player, index) => (
                         <div
                             key={index}
-                            className={`bg-secondary rounded-xl shadow p-6 flex flex-col gap-4 w-full ${index === currentPlayer ? "border-4 border-primary" : ""
+                            className={`rounded-xl shadow p-6 flex flex-col gap-4 w-full ${index === currentPlayer ? "bg-red-600" : "bg-secondary"
                                 }`}
                         >
                             <h2 className="text-2xl font-bold">{player}</h2>
@@ -347,7 +347,7 @@ export default function LandscapeView({
                 {/* EDIT MODAL (info + bevestigen via keypad) */}
                 {editing && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg">
-                        <div className="bg-white dark:bg-gray-900 p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
+                        <div className="bg-white dark:bg-sidebar p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
                             <h2 className="text-xl font-bold mb-4">
                                 Nieuwe score ingeven via toetsenbord
                             </h2>
@@ -360,7 +360,7 @@ export default function LandscapeView({
                                 Tik een nieuwe score in op het toetsenbord rechts en druk op OK.
                             </p>
 
-                            <p className="text-4xl font-bold mb-4 bg-backgroundMuted py-4">
+                            <p className="text-4xl font-bold mb-4 bg-backgroundMuted py-4 rounded-xl">
                                 {input || 0}
                             </p>
 
@@ -415,7 +415,7 @@ export default function LandscapeView({
                                 >
                                     {/* P1 Throw */}
                                     <span
-                                        className="text-center text-5xl cursor-pointer hover:text-blue-500"
+                                        className="text-center text-5xl cursor-pointer hover:text-red-600"
                                         onClick={() => {
                                             if (!p1Entry) return;
                                             setEditing({ index: roundIndex * 2 });
@@ -437,7 +437,7 @@ export default function LandscapeView({
 
                                     {/* P2 Throw */}
                                     <span
-                                        className="text-center text-5xl cursor-pointer hover:text-blue-500"
+                                        className="text-center text-5xl cursor-pointer hover:text-red-600"
                                         onClick={() => {
                                             if (!p2Entry) return;
                                             setEditing({ index: roundIndex * 2 + 1 });

@@ -11,6 +11,7 @@ import {
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 
 export default function Classic() {
     const { user } = useAuth();
@@ -58,7 +59,7 @@ export default function Classic() {
             startScore: finalStartScore,
             bestOf: finalBestOf,
             players: useBot ? [player1, "DartBot"] : [player1, player2],
-botAverage: useBot ? Number(botAverage) : null,
+            botAverage: useBot ? Number(botAverage) : null,
         };
 
         // 👉 NAVIGEER NAAR DARTBOARD MET SETTINGS
@@ -67,6 +68,12 @@ botAverage: useBot ? Number(botAverage) : null,
 
     return (
         <div className="max-w-xl mx-auto p-6">
+            <div className="flex justify-between items-center mb-6">
+                <Button variant="ghost" onClick={() => navigate('/quick-game')}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Terug
+                </Button>
+            </div>
             <Card>
                 <CardHeader>
                     <CardTitle>Classic Game Instellingen</CardTitle>

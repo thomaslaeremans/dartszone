@@ -31,7 +31,7 @@ export default function QuickGame() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Klassiek Mode */}
           <Card
-            className="cursor-pointer bg-backgroundMuted hover:border-primary transition-colors"
+            className="cursor-pointer hover:border-primary transition-colors"
             onClick={() => navigate("/quick-game/x01")}
           >
             <CardHeader>

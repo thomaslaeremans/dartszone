@@ -4,19 +4,17 @@ import { ModeToggle } from "@/components/mode-toggle";
 import { Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 
-
 export default function DashboardLayout() {
   const { pathname } = useLocation();
   const isDartboard = pathname === "/dartboard";
 
   return (
-    <SidebarProvider>
+    <SidebarProvider style={{ "--sidebar-width-icon": "4rem" } as React.CSSProperties}>
       <div className="flex min-h-screen w-full">
         <AppSidebar />
 
-        <main className="flex-1">
-          <header className="sticky top-0 z-10 border-b bg-background px-4 h-16 flex items-center justify-between">
-
+        <main className="flex-1 sm:ring-4 ring-inset ring-sidebar sm:rounded-3xl bg-background sm:my-1 sm:mr-1">
+          <header className="sticky top-0 z-10 px-4 h-16 flex items-center justify-between border-b border-sidebar bg-background/80 backdrop-blur m-3">
             <div className="flex items-center gap-4">
               <SidebarTrigger />
             </div>
@@ -29,6 +27,8 @@ export default function DashboardLayout() {
           </div>
         </main>
       </div>
+
+      <Toaster />
     </SidebarProvider>
   );
 }
