@@ -77,4 +77,14 @@ class Tournament extends Model
     {
         return $this->hasMany(TournamentGroup::class);
     }
+
+    public function blocks(): HasMany
+    {
+        return $this->hasMany(Block::class);
+    }
+
+    public function knockoutMatches(): HasMany
+    {
+        return $this->hasMany(KnockoutMatch::class);
+    }
 }

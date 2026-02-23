@@ -34,6 +34,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tournaments/{id}/generate-matches', [TournamentController::class, 'generateGroupMatches']); // Wedstrijden groepsfase genereren
     Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']); // groepsfase starten
     Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']); // Match score invullen
+    Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']); // groepsfase beeindigen en brackets maken
 
 
     // Participant routes

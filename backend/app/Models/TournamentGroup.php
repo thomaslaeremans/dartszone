@@ -13,6 +13,7 @@ class TournamentGroup extends Model
         'name',
         'legs',
         'start_score',
+        'block_id',
     ];
 
     public function tournament(): BelongsTo
@@ -28,5 +29,10 @@ class TournamentGroup extends Model
     public function matches(): HasMany
     {
         return $this->hasMany(GroupMatch::class, 'group_id');
+    }
+
+    public function block(): BelongsTo
+    {
+        return $this->belongsTo(Block::class);
     }
 }

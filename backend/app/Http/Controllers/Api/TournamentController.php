@@ -8,11 +8,11 @@ use App\Models\TournamentParticipant;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
 use App\Models\TournamentGroup;
 use App\Models\TournamentGroupParticipant;
 use App\Models\GroupMatch;
 use Illuminate\Support\Facades\DB;
+use App\Models\KnockoutMatch;
 
 class TournamentController extends Controller
 {
@@ -111,7 +111,12 @@ class TournamentController extends Controller
             'groups.groupParticipants.participant',
             'groups.matches.player1',
             'groups.matches.player2',
-            'groups.matches.winner'
+            'groups.matches.winner',
+            'groups.block',
+            'blocks',
+            'knockoutMatches.player1',
+            'knockoutMatches.player2',
+            'knockoutMatches.winner'
         ])->findOrFail($id);
 
         $isOwner = false;
@@ -520,33 +525,278 @@ class TournamentController extends Controller
         $validated = $request->validate([
             'player1_legs_won' => 'required|integer|min:0',
             'player2_legs_won' => 'required|integer|min:0',
+            'match_type' => 'required|in:group,knockout', // ← ADD
         ]);
-
-        $match = GroupMatch::where('id', $matchId)
-            ->whereHas('group', function ($query) use ($id) {
-                $query->where('tournament_id', $id);
-            })
-            ->firstOrFail();
 
         // Bepaal winnaar
         $winnerId = null;
         if ($validated['player1_legs_won'] > $validated['player2_legs_won']) {
-            $winnerId = $match->player1_id;
+            $winnerId = 'player1_id';
         } elseif ($validated['player2_legs_won'] > $validated['player1_legs_won']) {
-            $winnerId = $match->player2_id;
+            $winnerId = 'player2_id';
         }
 
-        $match->update([
-            'player1_legs_won' => $validated['player1_legs_won'],
-            'player2_legs_won' => $validated['player2_legs_won'],
-            'winner_id' => $winnerId,
-            'status' => 'completed',
-            'played_at' => now(),
-        ]);
+        if ($validated['match_type'] === 'knockout') {
+            $match = KnockoutMatch::where('tournament_id', $id)
+                ->where('id', $matchId)
+                ->firstOrFail();
+
+            $match->update([
+                'player1_legs_won' => $validated['player1_legs_won'],
+                'player2_legs_won' => $validated['player2_legs_won'],
+                'winner_id' => $match->$winnerId,
+                'status' => 'completed',
+                'played_at' => now(),
+            ]);
+
+            // Promoveer winnaar naar volgende ronde (als die bestaat)
+            $this->promoteWinnerToNextRound($match);
+
+            return response()->json([
+                'message' => 'Score bijgewerkt',
+                'match' => $match->load(['player1', 'player2', 'winner']),
+            ]);
+        } else {
+            // Bestaande group match logic...
+            $match = GroupMatch::where('id', $matchId)
+                ->whereHas('group', function ($query) use ($id) {
+                    $query->where('tournament_id', $id);
+                })
+                ->firstOrFail();
+
+            $match->update([
+                'player1_legs_won' => $validated['player1_legs_won'],
+                'player2_legs_won' => $validated['player2_legs_won'],
+                'winner_id' => $match->$winnerId,
+                'status' => 'completed',
+                'played_at' => now(),
+            ]);
+
+            return response()->json([
+                'message' => 'Score bijgewerkt',
+                'match' => $match->load(['player1', 'player2', 'winner']),
+            ]);
+        }
+    }
+
+    private function promoteWinnerToNextRound($match)
+    {
+        if (!$match->winner_id || $match->round <= 1) {
+            return; // Geen winnaar of dit is al de finale
+        }
+
+        // Zoek de next round match
+        $nextRound = $match->round - 1;
+        $nextPosition = floor($match->position / 2);
+
+        $nextMatch = KnockoutMatch::where('tournament_id', $match->tournament_id)
+            ->where('bracket_type', $match->bracket_type)
+            ->where('round', $nextRound)
+            ->where('position', $nextPosition)
+            ->first();
+
+        if (!$nextMatch) {
+            // Maak next round match aan
+            $nextMatch = KnockoutMatch::create([
+                'tournament_id' => $match->tournament_id,
+                'bracket_type' => $match->bracket_type,
+                'round' => $nextRound,
+                'position' => $nextPosition,
+                'legs' => $match->legs,
+                'start_score' => $match->start_score,
+                'status' => 'scheduled',
+            ]);
+        }
+
+        // Zet winnaar in de juiste positie (even position = player1, odd = player2)
+        if ($match->position % 2 === 0) {
+            $nextMatch->update(['player1_id' => $match->winner_id]);
+        } else {
+            $nextMatch->update(['player2_id' => $match->winner_id]);
+        }
+    }
+
+    public function endGroupStage(Request $request, $id)
+    {
+        $tournament = Tournament::with([
+            'groups.groupParticipants.participant',
+            'groups.matches'
+        ])->findOrFail($id);
+
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        // Check of alle group matches compleet zijn
+        $allMatchesCompleted = $tournament->groups->every(function ($group) {
+            return $group->matches->every(function ($match) {
+                return $match->status === 'completed';
+            });
+        });
+
+        if (!$allMatchesCompleted) {
+            return response()->json([
+                'message' => 'Niet alle groepswedstrijden zijn afgelopen'
+            ], 400);
+        }
+
+        // Bereken standings per groep en haal winnaars + verliezers op
+        $winners = [];
+        $losers = [];
+
+        foreach ($tournament->groups as $group) {
+            $standings = $this->calculateGroupStandings($group);
+
+            // Top 2 gaan door naar main knockout
+            if (count($standings) >= 2) {
+                $winners[] = $standings[0]['player_id'];
+                $winners[] = $standings[1]['player_id'];
+
+                // Rest gaat naar consolation (als enabled)
+                if ($tournament->has_consolation_knockout) {
+                    for ($i = 2; $i < count($standings); $i++) {
+                        $losers[] = $standings[$i]['player_id'];
+                    }
+                }
+            }
+        }
+
+        // Genereer main knockout bracket
+        $mainMatches = $this->generateKnockoutBracket(
+            $tournament->id,
+            $winners,
+            'main',
+            $tournament->knockout_legs ?? 5,
+            $tournament->knockout_start_score ?? 501
+        );
+
+        // Genereer consolation knockout (als enabled)
+        $consolationMatches = 0;
+        if ($tournament->has_consolation_knockout && count($losers) > 0) {
+            $consolationMatches = $this->generateKnockoutBracket(
+                $tournament->id,
+                $losers,
+                'consolation',
+                $tournament->knockout_legs ?? 3,
+                $tournament->knockout_start_score ?? 501
+            );
+        }
 
         return response()->json([
-            'message' => 'Score bijgewerkt',
-            'match' => $match->load(['player1', 'player2', 'winner']),
+            'message' => 'Groepsfase beëindigd',
+            'main_matches_generated' => $mainMatches,
+            'consolation_matches_generated' => $consolationMatches,
         ]);
+    }
+
+    private function calculateGroupStandings($group)
+    {
+        $standings = [];
+
+        // Initialiseer standings
+        foreach ($group->groupParticipants as $gp) {
+            $standings[$gp->participant->id] = [
+                'player_id' => $gp->participant->id,
+                'player_name' => $gp->participant->name,
+                'points' => 0,
+                'won' => 0,
+                'lost' => 0,
+                'legs_for' => 0,
+                'legs_against' => 0,
+                'legs_diff' => 0,
+            ];
+        }
+
+        // Bereken stats
+        foreach ($group->matches as $match) {
+            if ($match->status === 'completed' && $match->winner_id) {
+                $p1 = &$standings[$match->player1_id];
+                $p2 = &$standings[$match->player2_id];
+
+                $p1['legs_for'] += $match->player1_legs_won;
+                $p1['legs_against'] += $match->player2_legs_won;
+                $p2['legs_for'] += $match->player2_legs_won;
+                $p2['legs_against'] += $match->player1_legs_won;
+
+                if ($match->winner_id === $match->player1_id) {
+                    $p1['won']++;
+                    $p1['points'] += 3;
+                    $p2['lost']++;
+                } else {
+                    $p2['won']++;
+                    $p2['points'] += 3;
+                    $p1['lost']++;
+                }
+            }
+        }
+
+        // Bereken leg verschil
+        foreach ($standings as &$s) {
+            $s['legs_diff'] = $s['legs_for'] - $s['legs_against'];
+        }
+
+        // Sorteer
+        usort($standings, function ($a, $b) use ($group) {
+            if ($b['points'] !== $a['points']) {
+                return $b['points'] - $a['points'];
+            }
+
+            // Check onderling resultaat bij gelijke punten
+            $headToHead = $group->matches->first(function ($m) use ($a, $b) {
+                return $m->status === 'completed'
+                    && $m->winner_id
+                    && (($m->player1_id === $a['player_id'] && $m->player2_id === $b['player_id'])
+                        || ($m->player1_id === $b['player_id'] && $m->player2_id === $a['player_id']));
+            });
+
+            if ($headToHead && $headToHead->winner_id) {
+                if ($headToHead->winner_id === $a['player_id']) return -1;
+                if ($headToHead->winner_id === $b['player_id']) return 1;
+            }
+
+            if ($b['legs_diff'] !== $a['legs_diff']) {
+                return $b['legs_diff'] - $a['legs_diff'];
+            }
+
+            return $b['legs_for'] - $a['legs_for'];
+        });
+
+        return $standings;
+    }
+
+    private function generateKnockoutBracket($tournamentId, $playerIds, $bracketType, $legs, $startScore)
+    {
+        // Shuffle voor random seeding
+        shuffle($playerIds);
+
+        // Bereken aantal rondes (log2 van aantal spelers, afgerond naar boven)
+        $playerCount = count($playerIds);
+        $totalRounds = ceil(log($playerCount, 2));
+
+        // Vul aan naar macht van 2 met nulls (byes)
+        $nextPowerOf2 = pow(2, $totalRounds);
+        while (count($playerIds) < $nextPowerOf2) {
+            $playerIds[] = null;
+        }
+
+        $matchesCreated = 0;
+
+        // Maak eerste ronde matches
+        for ($i = 0; $i < count($playerIds); $i += 2) {
+            KnockoutMatch::create([
+                'tournament_id' => $tournamentId,
+                'bracket_type' => $bracketType,
+                'round' => $totalRounds,
+                'position' => $i / 2,
+                'player1_id' => $playerIds[$i],
+                'player2_id' => $playerIds[$i + 1],
+                'legs' => $legs,
+                'start_score' => $startScore,
+                'status' => 'scheduled',
+            ]);
+            $matchesCreated++;
+        }
+
+        return $matchesCreated;
     }
 }
