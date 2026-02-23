@@ -19,6 +19,7 @@ interface Friend {
   id: number;
   friend: User;
   status: 'pending' | 'accepted';
+  received?: boolean;
 }
 
 export default function Friends() {
@@ -113,7 +114,7 @@ export default function Friends() {
   };
 
   const acceptedFriends = friends.filter(f => f.status === 'accepted');
-  const pendingFriends = friends.filter(f => f.status === 'pending');
+  const pendingFriends = friends.filter(f => f.status === 'pending' && f.received === true);
 
   return (
     <div className="space-y-6 px-6 py-6 max-w-7xl mx-auto">
@@ -172,7 +173,7 @@ export default function Friends() {
         </CardContent>
       </Card>
 
-      {/* Pending Requests */}
+      {/* Pending Requests - ALLEEN ontvangen */}
       {pendingFriends.length > 0 && (
         <Card>
           <CardHeader>
@@ -180,21 +181,23 @@ export default function Friends() {
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
-              {pendingFriends.map((friend) => (
-                <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
-                  <div className="flex items-center gap-3">
-                    <Avatar>
-                      <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
-                      <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-medium">{friend.friend.name}</p>
-                      <p className="text-sm text-muted-foreground">Wil vrienden worden</p>
+              {pendingFriends.map((friend: any) => (
+                <div key={friend.id}>
+                    <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
+                    <div className="flex items-center gap-3">
+                      <Avatar>
+                        <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
+                        <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-medium">{friend.friend.name}</p>
+                        <p className="text-sm text-muted-foreground">Wil vrienden worden</p>
+                      </div>
                     </div>
+                    <Button size="sm" onClick={() => handleAcceptFriend(friend.id)}>
+                      Accepteren
+                    </Button>
                   </div>
-                  <Button size="sm" onClick={() => handleAcceptFriend(friend.id)}>
-                    Accepteren
-                  </Button>
                 </div>
               ))}
             </div>

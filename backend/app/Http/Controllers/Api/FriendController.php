@@ -10,11 +10,22 @@ class FriendController extends Controller
 {
     public function index(Request $request)
     {
-        $sentRequests = Friend::where('user_id', $request->user()->id)
-            ->with('friend')
-            ->get();
+        $userId = $request->user()->id;
 
-        $receivedRequests = Friend::where('friend_id', $request->user()->id)
+        // Vrienden waar JIJ de aanvrager bent
+        $sentRequests = Friend::where('user_id', $userId)
+            ->with('friend')
+            ->get()
+            ->map(function ($friend) {
+                return [
+                    'id' => $friend->id,
+                    'friend' => $friend->friend,
+                    'status' => $friend->status,
+                ];
+            });
+
+        // Vrienden waar JIJ bent uitgenodigd
+        $receivedRequests = Friend::where('friend_id', $userId)
             ->with('user')
             ->get()
             ->map(function ($friend) {
@@ -22,9 +33,11 @@ class FriendController extends Controller
                     'id' => $friend->id,
                     'friend' => $friend->user,
                     'status' => $friend->status,
+                    'received' => true,
                 ];
             });
 
+        // ← GEBRUIK concat() in plaats van merge()
         $allFriends = $sentRequests->concat($receivedRequests);
 
         return response()->json([
