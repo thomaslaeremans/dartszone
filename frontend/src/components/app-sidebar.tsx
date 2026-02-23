@@ -54,7 +54,7 @@ const menuOnlineItems = [
         icon: Handshake,
     },
     {
-        title: "Friends",
+        title: "Vrienden",
         url: "/friends",
         icon: Users,
     },

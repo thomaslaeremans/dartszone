@@ -14,7 +14,7 @@ export default function DashboardLayout() {
         <AppSidebar />
 
         <main className="flex-1 sm:ring-4 ring-inset ring-sidebar sm:rounded-3xl bg-background sm:my-1 sm:mr-1">
-          <header className="sticky top-0 z-10 px-4 h-16 flex items-center justify-between border-b border-sidebar bg-background/80 backdrop-blur m-3">
+          <header className="sticky top-0 z-10 px-4 h-16 flex items-center justify-between border-b border-sidebar bg-background/80 backdrop-blur mt-3 mx-3">
             <div className="flex items-center gap-4">
               <SidebarTrigger />
             </div>

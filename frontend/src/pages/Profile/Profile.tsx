@@ -82,17 +82,17 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
       </div>
 
       <div className="space-y-6 p-6">
-        <Card className="min-w-[150px] flex-1 bg-foreground">
+        <Card className="min-w-[150px] flex-1 bg-sidebar">
           <CardHeader className="flex flex-row items-center justify-between pt-8">
-            <CardTitle className="text-sm font-medium w-full text-center text-backgroundMuted">180s</CardTitle>
-            <CardTitle className="text-sm font-medium w-full text-center text-backgroundMuted">Darts</CardTitle>
-            <CardTitle className="text-sm font-medium w-full text-center text-backgroundMuted">Vrienden</CardTitle>
+            <CardTitle className="text-sm font-medium w-full text-center text-muted-foreground">180s</CardTitle>
+            <CardTitle className="text-sm font-medium w-full text-center text-muted-foreground">Darts</CardTitle>
+            <CardTitle className="text-sm font-medium w-full text-center text-muted-foreground">Vrienden</CardTitle>
           </CardHeader>
 
           <CardContent className="flex flex-row items-center justify-between pb-8">
-            <div className="text-6xl font-bold font-bebas w-full text-center text-background">{activeUser?.stats?.total_180s || 0}</div>
-            <div className="text-6xl font-bold font-bebas w-full text-center text-background">{activeUser?.stats?.total_darts_thrown || 0}</div>
-            <div className="text-6xl font-bold font-bebas w-full text-center text-background">20</div>
+            <div className="text-6xl font-bold font-bebas w-full text-center text-foreground">{activeUser?.stats?.total_180s || 0}</div>
+            <div className="text-6xl font-bold font-bebas w-full text-center text-foreground">{activeUser?.stats?.total_darts_thrown || 0}</div>
+            <div className="text-6xl font-bold font-bebas w-full text-center text-foreground">20</div>
           </CardContent>
         </Card>
 

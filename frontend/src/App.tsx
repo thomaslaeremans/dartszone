@@ -18,6 +18,7 @@ import MatchDetail from "./pages/MatchDetail";
 import TournamentOverview from "./pages/Tournaments/Overview";
 import CreateTournament from "./pages/Tournaments/Create";
 import TournamentDetail from "./pages/Tournaments/Detail";
+import Friends from "./pages/Friends";
 
 function AppRoutes() {
   const location = useLocation();
@@ -59,6 +60,7 @@ function AppRoutes() {
         <Route path="/profile/edit-profile" element={<EditProfile />}/>
         <Route path="/users/:id" element={<UserProfile />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/friends" element={<Friends />} />
 
         
         

@@ -21,15 +21,15 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="flex flex-col sm:flex-row w-full gap-4">
-        <div className="bg-red-600 w-full sm:w-1/3 p-4 rounded-xl shadow-md">
+      <div className="flex flex-col md:flex-row w-full gap-4">
+        <div className="bg-red-600 w-full md:w-1/3 p-4 rounded-xl shadow-md">
           <h2 className="font-bold text-white">Quick Game</h2>
           <p className="text-sm text-muted">Speel een match tegen je vriend of tegen de dartbot</p>
           <Button className="mt-8" onClick={() => navigate("/quick-game")}>Speel nu</Button>
         </div>
 
-        <div className="w-full flex sm:w-2/3 rounded-xl bg-background dark:bg-black shadow-md p-6">
-          <div className="flex flex-col sm:flex-row gap-8 justify-between items-center w-full">
+        <div className="w-full flex md:w-2/3 rounded-xl bg-background dark:bg-black shadow-md p-6">
+          <div className="flex flex-col md:flex-row gap-8 justify-between items-center w-full">
             <div className="w-full flex flex-col gap-4">
               <div className="flex w-full justify-between items-center">
                 <p className="text-sm text-muted-foreground">Games Gespeeld</p>

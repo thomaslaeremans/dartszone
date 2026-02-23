@@ -1,0 +1,260 @@
+import { useState, useEffect } from "react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Search, UserPlus, UserMinus, Users } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { friendAPI } from "@/services/friendService";
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  avatar?: string;
+  is_online?: boolean;
+}
+
+interface Friend {
+  id: number;
+  friend: User;
+  status: 'pending' | 'accepted';
+}
+
+export default function Friends() {
+  const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<User[]>([]);
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchFriends();
+  }, []);
+
+  const fetchFriends = async () => {
+    try {
+      const data = await friendAPI.getAll();
+      setFriends(data.friends || []);
+    } catch (error) {
+      console.error('Error fetching friends:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim()) return;
+
+    setIsSearching(true);
+    try {
+      const data = await friendAPI.searchUsers(searchQuery);
+      setSearchResults(data.users || []);
+    } catch (error: any) {
+      toast({
+        title: "Fout bij zoeken",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleAddFriend = async (userId: number) => {
+    try {
+      await friendAPI.add(userId);
+      toast({
+        title: "Vriendschapsverzoek verstuurd!",
+        description: "Wacht tot de persoon je verzoek accepteert.",
+      });
+      fetchFriends();
+      setSearchResults(searchResults.filter(u => u.id !== userId));
+    } catch (error: any) {
+      toast({
+        title: "Fout bij toevoegen",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRemoveFriend = async (friendId: number) => {
+    try {
+      await friendAPI.remove(friendId);
+      toast({
+        title: "Vriend verwijderd",
+      });
+      fetchFriends();
+    } catch (error: any) {
+      toast({
+        title: "Fout bij verwijderen",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleAcceptFriend = async (friendId: number) => {
+    try {
+      await friendAPI.accept(friendId);
+      toast({
+        title: "Vriend geaccepteerd!",
+      });
+      fetchFriends();
+    } catch (error: any) {
+      toast({
+        title: "Fout bij accepteren",
+        description: error.response?.data?.message || "Er is iets misgegaan",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const acceptedFriends = friends.filter(f => f.status === 'accepted');
+  const pendingFriends = friends.filter(f => f.status === 'pending');
+
+  return (
+    <div className="space-y-6 px-6 py-6 max-w-7xl mx-auto">
+      <div>
+        <h1 className="text-3xl font-bold mb-2">Vrienden</h1>
+        <p className="text-muted-foreground">
+          Zoek naar spelers en voeg ze toe als vriend
+        </p>
+      </div>
+
+      {/* Search */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-xl flex items-center gap-2">
+            <Search className="w-5 h-5" />
+            Zoek spelers
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Zoek op naam of email..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+            />
+            <Button onClick={handleSearch} disabled={isSearching}>
+              {isSearching ? 'Zoeken...' : 'Zoek'}
+            </Button>
+          </div>
+
+          {/* Search Results */}
+          {searchResults.length > 0 && (
+            <div className="mt-4 space-y-2">
+              <p className="text-sm text-muted-foreground">{searchResults.length} resultaten</p>
+              {searchResults.map((user) => (
+                <div key={user.id} className="flex items-center justify-between p-3 border rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      <AvatarImage src={`http://localhost:8000/storage/${user.avatar}`} />
+                      <AvatarFallback>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-medium">{user.name}</p>
+                      <p className="text-sm text-muted-foreground">{user.email}</p>
+                    </div>
+                  </div>
+                  <Button size="sm" onClick={() => handleAddFriend(user.id)}>
+                    <UserPlus className="w-4 h-4 mr-2" />
+                    Toevoegen
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Pending Requests */}
+      {pendingFriends.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-xl">Verzoeken ({pendingFriends.length})</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {pendingFriends.map((friend) => (
+                <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
+                      <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-medium">{friend.friend.name}</p>
+                      <p className="text-sm text-muted-foreground">Wil vrienden worden</p>
+                    </div>
+                  </div>
+                  <Button size="sm" onClick={() => handleAcceptFriend(friend.id)}>
+                    Accepteren
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Friends List - NO CARD */}
+      <div className="space-y-4">
+        <h2 className="text-2xl font-bold flex items-center gap-2">
+          <Users className="w-6 h-6" />
+          Mijn Vrienden
+        </h2>
+
+        {loading ? (
+          <p className="text-muted-foreground">Laden...</p>
+        ) : acceptedFriends.length === 0 ? (
+          <div className="text-center py-8 rounded-lg">
+            <Users className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+            <p className="text-muted-foreground">Nog geen vrienden toegevoegd</p>
+            <p className="text-sm text-muted-foreground">Zoek hierboven naar spelers!</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {acceptedFriends.map((friend) => (
+              <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg bg-card">
+                <div className="flex items-center gap-3">
+                  <div className="relative">
+                    <Avatar>
+                      <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
+                      <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    {/* Online indicator */}
+                    {friend.friend.is_online && (
+                      <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-medium">{friend.friend.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {friend.friend.is_online ? (
+                        <span className="text-green-600">● Online</span>
+                      ) : (
+                        friend.friend.email
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={() => handleRemoveFriend(friend.id)}
+                >
+                  <UserMinus className="w-4 h-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

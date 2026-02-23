@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\DartsMatchController;
 use App\Http\Controllers\Api\TournamentController;
+use App\Http\Controllers\Api\FriendController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -18,6 +19,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/user/profile', [AuthController::class, 'updateProfile']);
     Route::put('/user/password', [AuthController::class, 'updatePassword']);
     Route::post('/user/avatar', [AuthController::class, 'updateAvatar']);
+    Route::get('/users/search', [UserController::class, 'search']); // user search
     Route::get('/users/{id}', [UserController::class, 'show']);
 
     // Match routes
@@ -35,6 +37,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']); // groepsfase starten
     Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']); // Match score invullen
     Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']); // groepsfase beeindigen en brackets maken
+
+    // Friends
+    Route::get('/friends', [FriendController::class, 'index']);
+    Route::post('/friends/add', [FriendController::class, 'add']);
+    Route::post('/friends/{id}/accept', [FriendController::class, 'accept']);
+    Route::delete('/friends/{id}', [FriendController::class, 'remove']);
+
 
 
     // Participant routes
