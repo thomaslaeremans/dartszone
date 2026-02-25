@@ -53,6 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/challenges/{id}/decline', [ChallengeController::class, 'decline']);
     Route::post('/challenges/{id}/throw', [ChallengeController::class, 'throw']);
     Route::get('/challenges/{id}', [ChallengeController::class, 'show']);
+    Route::post('/challenges/{id}/complete', [ChallengeController::class, 'complete']);
 
 
 

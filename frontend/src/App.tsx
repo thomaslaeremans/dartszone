@@ -20,6 +20,7 @@ import CreateTournament from "./pages/Tournaments/Create";
 import TournamentDetail from "./pages/Tournaments/Detail";
 import Friends from "./pages/Friends/Friends";
 import ChallengeDartboard from "@/pages/Challenges/ChallengeDartboard";
+import ChallengeEndGame from "@/pages/Challenges/ChallengeEndGame";
 
 
 function AppRoutes() {
@@ -64,6 +65,7 @@ function AppRoutes() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/friends" element={<Friends />} />
         <Route path="/challenge/:id" element={<ChallengeDartboard />} />
+        <Route path="/challenge-endgame" element={<ChallengeEndGame />} />
 
         
         

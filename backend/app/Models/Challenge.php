@@ -19,12 +19,14 @@ class Challenge extends Model
         'stats',
         'current_leg',
         'current_turn',
+        'completed_legs',
     ];
 
     protected $casts = [
         'match_history' => 'array',
         'leg_history' => 'array',
         'stats' => 'array',
+        'completed_legs' => 'array'
     ];
 
     public function challenger(): BelongsTo

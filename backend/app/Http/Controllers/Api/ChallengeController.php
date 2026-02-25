@@ -54,8 +54,6 @@ class ChallengeController extends Controller
             'best_of' => $validated['best_of'],
         ]);
 
-        // TODO: Broadcast event naar opponent
-
         return response()->json([
             'message' => 'Uitdaging verstuurd!',
             'challenge' => $challenge->load('opponent'),
@@ -121,7 +119,7 @@ class ChallengeController extends Controller
             'leg_history' => $legHistory,
             'stats' => $stats,
             'current_leg' => 0,
-            'current_turn' => 'challenger', // Challenger begint
+            'current_turn' => 'challenger',
         ]);
 
         return response()->json([
@@ -164,6 +162,7 @@ class ChallengeController extends Controller
         $matchHistory = $challenge->match_history;
         $legHistory = $challenge->leg_history;
         $stats = $challenge->stats;
+        $completedLegs = $challenge->completed_legs ?? [];
 
         $playerIndex = $isChallenger ? 0 : 1;
 
@@ -189,10 +188,35 @@ class ChallengeController extends Controller
         if ($matchHistory[$playerIndex]['score'] === 0) {
             $matchHistory[$playerIndex]['legs_won']++;
 
+            // Save the completed leg before resetting
+            $completedLegs[] = [
+                [
+                    'player' => 0,
+                    'throws' => $legHistory[0]['throws'],
+                ],
+                [
+                    'player' => 1,
+                    'throws' => $legHistory[1]['throws'],
+                ],
+            ];
+
             // Check if won match
             $legsToWin = ceil($challenge->best_of / 2);
             if ($matchHistory[$playerIndex]['legs_won'] >= $legsToWin) {
-                $challenge->update(['status' => 'completed']);
+                $challenge->update([
+                    'status' => 'completed',
+                    'match_history' => $matchHistory,
+                    'leg_history' => $legHistory,
+                    'stats' => $stats,
+                    'completed_legs' => $completedLegs,
+                ]);
+
+                // ✅ Save to darts_matches table
+                $this->saveToDartsMatches($request, $challenge, $matchHistory, $completedLegs, $stats);
+
+                return response()->json([
+                    'challenge' => $challenge->fresh(),
+                ]);
             } else {
                 // Reset for next leg
                 $matchHistory[0]['score'] = $challenge->start_score;
@@ -210,9 +234,8 @@ class ChallengeController extends Controller
             'leg_history' => $legHistory,
             'stats' => $stats,
             'current_turn' => $nextTurn,
+            'completed_legs' => $completedLegs,
         ]);
-
-        // TODO: Broadcast update to both players
 
         return response()->json([
             'challenge' => $challenge->fresh(),
@@ -226,5 +249,46 @@ class ChallengeController extends Controller
         return response()->json([
             'challenge' => $challenge
         ]);
+    }
+
+    private function saveToDartsMatches($request, $challenge, $matchHistory, $completedLegs, $stats)
+    {
+        // Determine winner
+        $winner = $matchHistory[0]['legs_won'] > $matchHistory[1]['legs_won']
+            ? $challenge->challenger->name
+            : $challenge->opponent->name;
+
+        // Prepare match data in the same format as Quick Game
+        $matchData = [
+            'settings' => [
+                'mode' => 'classic',
+                'startScore' => (string)$challenge->start_score,
+                'bestOf' => (string)$challenge->best_of,
+                'players' => [$challenge->challenger->name, $challenge->opponent->name],
+                'botAverage' => null,
+            ],
+            'winner' => $winner,
+            'legsWon' => [$matchHistory[0]['legs_won'], $matchHistory[1]['legs_won']],
+            'matchHistory' => $completedLegs,
+            'legsHistory' => $completedLegs,
+            'stats' => [
+                'averages' => [$stats[0]['average'], $stats[1]['average']],
+                'first9' => [0, 0],
+                'dartsThrown' => [$stats[0]['total_throws'] * 3, $stats[1]['total_throws'] * 3],
+                '180s' => [$stats[0]['total_180s'], $stats[1]['total_180s']],
+                '140s' => [0, 0],
+            ],
+            'players' => [
+                ['userId' => $challenge->challenger_id, 'index' => 0],
+                ['userId' => $challenge->opponent_id, 'index' => 1],
+            ],
+        ];
+
+        // Call the existing DartsMatchController
+        $matchController = new DartsMatchController();
+        $fakeRequest = new \Illuminate\Http\Request($matchData);
+        $fakeRequest->setUserResolver(fn() => $request->user());
+
+        $matchController->store($fakeRequest);
     }
 }
