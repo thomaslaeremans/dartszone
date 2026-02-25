@@ -15,6 +15,7 @@ type LandscapeProps = {
     setHistory: React.Dispatch<React.SetStateAction<{ player: number; score: number }[]>>;
     legsWon: number[];
     setLegsWon: React.Dispatch<React.SetStateAction<number[]>>;
+    onThrow?: (score: number) => void; // ← ADDED for Challenge mode
 };
 
 export default function LandscapeView({
@@ -29,17 +30,20 @@ export default function LandscapeView({
     setHistory,
     legsWon,
     setLegsWon,
+    onThrow, // ← ADDED
 }: LandscapeProps) {
     const navigate = useNavigate();
 
     const legsToWin = Math.ceil(Number(settings.bestOf) / 2);
 
-    // editing: null of { index: number }
     const [editing, setEditing] = useState<{ index: number } | null>(null);
     const impossibleScores = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     const [inputError, setInputError] = useState(false);
     const [legsHistory, setLegsHistory] = useState<any[]>([]);
     const [matchHistory, setMatchHistory] = useState<any[]>([]);
+
+    // Check if in Challenge mode
+    const isChallengeMode = !!onThrow;
 
     // -----------------------------
     // HELPERS
@@ -113,6 +117,14 @@ export default function LandscapeView({
             return;
         }
 
+        // ✅ CHALLENGE MODE - send to API
+        if (isChallengeMode) {
+            onThrow!(score);
+            setInput("");
+            return;
+        }
+
+        // QUICK GAME MODE - local logic
         const newScore = scores[currentPlayer] - score;
 
         // BUST RULES
@@ -122,15 +134,11 @@ export default function LandscapeView({
             return;
         }
 
-        // ⭐ ALTIJD eerst history updaten
         const throwEntry = { player: currentPlayer, score };
-
         const updatedHistory = [...history, throwEntry];
         setHistory(updatedHistory);
+        setMatchHistory(prev => [...prev, throwEntry]);
 
-        setMatchHistory(prev => [...prev, throwEntry]); // ⭐ match history
-
-        // SCORES UPDATEN
         const updatedScores = [...scores];
         updatedScores[currentPlayer] = newScore;
         setScores(updatedScores);
@@ -141,11 +149,9 @@ export default function LandscapeView({
             updatedLegs[currentPlayer]++;
             setLegsWon(updatedLegs);
 
-            // ⭐ leg opslaan met checkout
             const newLegsHistory = [...legsHistory, updatedHistory];
             setLegsHistory(newLegsHistory);
 
-            // ⭐ matchHistory updaten
             const newMatchHistory = [...matchHistory, throwEntry];
             setMatchHistory(newMatchHistory);
 
@@ -157,8 +163,8 @@ export default function LandscapeView({
                         settings,
                         legsWon: updatedLegs,
                         scores: updatedScores,
-                        history: newMatchHistory,        // ⭐ volledige match
-                        legsHistory: newLegsHistory,     // ⭐ alle legs
+                        history: newMatchHistory,
+                        legsHistory: newLegsHistory,
                     },
                 });
                 return;
@@ -178,18 +184,25 @@ export default function LandscapeView({
     }
 
     function handleQuickScore(score: number) {
-        // visuele feedback
         setInput(String(score));
 
-        // Score mag niet hoger zijn dan resterende score
         if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
             setInput("");
             return;
         }
 
+        // ✅ CHALLENGE MODE
+        if (isChallengeMode) {
+            setTimeout(() => {
+                onThrow!(score);
+                setInput("");
+            }, 500);
+            return;
+        }
+
+        // QUICK GAME MODE
         const newScore = scores[currentPlayer] - score;
 
-        // BUST RULES
         if (newScore < 0 || newScore === 1) {
             setTimeout(() => {
                 setInput("");
@@ -203,11 +216,10 @@ export default function LandscapeView({
         setScores(updatedScores);
 
         const throwEntry = { player: currentPlayer, score };
-
-        const updatedHistory = [...history, throwEntry]; // ← DEZE BEVAT DE WINNENDE WORP
+        const updatedHistory = [...history, throwEntry];
         setHistory(updatedHistory);
 
-        const updatedMatchHistory = [...matchHistory, throwEntry]; // ← FIX
+        const updatedMatchHistory = [...matchHistory, throwEntry];
         setMatchHistory(updatedMatchHistory);
 
         if (newScore === 0) {
@@ -215,7 +227,6 @@ export default function LandscapeView({
             updatedLegs[currentPlayer]++;
             setLegsWon(updatedLegs);
 
-            // ⭐ GEBRUIK updatedHistory (met winnende worp) in plaats van history!
             const updatedLegsHistory = [...legsHistory, updatedHistory];
             setLegsHistory(updatedLegsHistory);
 
@@ -226,14 +237,13 @@ export default function LandscapeView({
                         settings,
                         legsWon: updatedLegs,
                         scores: updatedScores,
-                        history: updatedMatchHistory,      // ← FIX: gebruik updatedMatchHistory
-                        legsHistory: updatedLegsHistory,   // ← FIX: gebruik updatedLegsHistory
+                        history: updatedMatchHistory,
+                        legsHistory: updatedLegsHistory,
                     },
                 });
                 return;
             }
 
-            // ⭐ dan resetten
             setScores([Number(settings.startScore), Number(settings.startScore)]);
             setHistory([]);
             setInput("");
@@ -247,36 +257,23 @@ export default function LandscapeView({
         }, 500);
     }
 
-    /* Gemiddelde berekenen */
     function getLegAverage(playerIndex: number) {
-        // Startscore
         const start = Number(settings.startScore);
-
-        // Totaal gegooide punten = startscore - huidige score
         const scored = start - scores[playerIndex];
-
-        // Aantal darts = aantal entries in history van deze speler × 3
         const dartsThrown = history.filter(h => h.player === playerIndex).length * 3;
 
         if (dartsThrown === 0) return 0;
-
-        // Leg average = (punten / darts) × 3
         return ((scored / dartsThrown) * 3).toFixed(2);
     }
 
-
-    // dartbot 
-
     function throwBotScore() {
         const avg = settings.botAverage ?? 60;
-
         const variation = Math.floor(Math.random() * 30) - 15;
         let score = avg + variation;
 
         score = Math.max(0, Math.min(180, score));
         score = Math.min(score, scores[currentPlayer]);
 
-        // Onmogelijke scores
         if (impossibleScores.includes(score)) {
             score -= 1;
         }
@@ -294,7 +291,6 @@ export default function LandscapeView({
         return () => clearTimeout(timer);
     }, [currentPlayer]);
 
-
     // -----------------------------
     // RENDER
     // -----------------------------
@@ -311,16 +307,13 @@ export default function LandscapeView({
                         >
                             {input}
                         </div>
-
                     </div>
                 )}
 
-                {/* BO LABEL */}
                 <div className="mb-4">
                     <h2 className="text-xl font-bold text-center">BO{settings.bestOf}</h2>
                 </div>
 
-                {/* SCOREPANELEN */}
                 <div className="flex gap-4">
                     {settings.players.map((player, index) => (
                         <div
@@ -344,7 +337,7 @@ export default function LandscapeView({
                     ))}
                 </div>
 
-                {/* EDIT MODAL (info + bevestigen via keypad) */}
+                {/* EDIT MODAL */}
                 {editing && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg">
                         <div className="bg-white dark:bg-sidebar p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
@@ -390,20 +383,26 @@ export default function LandscapeView({
                 {/* SCORE HISTORY */}
                 <div className="h-full p-4 overflow-y-auto no-scrollbar">
                     {Array.from({ length: Math.ceil(history.length / 2) })
-                        .map((_, roundIndex) => roundIndex)        // eerst indices maken
-                        .reverse()                                 // dan omdraaien: laatste ronde eerst
+                        .map((_, roundIndex) => roundIndex)
+                        .reverse()
                         .map((roundIndex) => {
-                            const p1Entry = history[roundIndex * 2];
-                            const p2Entry = history[roundIndex * 2 + 1];
 
+                            // Pak maximaal 2 entries voor deze ronde
+                            const roundEntries = history.slice(roundIndex * 2, roundIndex * 2 + 2);
+
+                            // Zoek entries per speler
+                            const p1Entry = roundEntries.find(e => e.player === 0);
+                            const p2Entry = roundEntries.find(e => e.player === 1);
+
+                            // Scores opnieuw berekenen
                             let p1Score = Number(settings.startScore);
                             let p2Score = Number(settings.startScore);
 
-                            for (let i = 0; i <= roundIndex * 2 + 1; i++) {
+                            for (let i = 0; i < history.length; i++) {
                                 const h = history[i];
-                                if (!h) break;
                                 if (h.player === 0) p1Score -= h.score;
                                 if (h.player === 1) p2Score -= h.score;
+                                if (i >= roundIndex * 2 + 1) break;
                             }
 
                             const darts = (roundIndex + 1) * 3;
@@ -413,41 +412,39 @@ export default function LandscapeView({
                                     key={roundIndex}
                                     className="grid grid-cols-5 gap-2 border-b py-4 text-sm items-center"
                                 >
-                                    {/* P1 Throw */}
+                                    {/* PLAYER 1 SCORE */}
                                     <span
                                         className="text-center text-5xl cursor-pointer hover:text-red-600"
                                         onClick={() => {
-                                            if (!p1Entry) return;
-                                            setEditing({ index: roundIndex * 2 });
+                                            if (!p1Entry || isChallengeMode) return;
+                                            setEditing({ index: history.indexOf(p1Entry) });
                                             setInput("");
                                         }}
                                     >
                                         {p1Entry?.score ?? "-"}
                                     </span>
 
-                                    {/* P1 Score */}
                                     <span className="text-center font-semibold text-5xl">
                                         {p1Score}
                                     </span>
 
-                                    {/* darts */}
+                                    {/* DARTS */}
                                     <span className="text-center font-semibold text-4xl text-gray-300 dark:text-gray-700">
                                         {darts}
                                     </span>
 
-                                    {/* P2 Throw */}
+                                    {/* PLAYER 2 SCORE */}
                                     <span
                                         className="text-center text-5xl cursor-pointer hover:text-red-600"
                                         onClick={() => {
-                                            if (!p2Entry) return;
-                                            setEditing({ index: roundIndex * 2 + 1 });
+                                            if (!p2Entry || isChallengeMode) return;
+                                            setEditing({ index: history.indexOf(p2Entry) });
                                             setInput("");
                                         }}
                                     >
-                                        {p2Entry?.score ?? ""}
+                                        {p2Entry?.score ?? "-"}
                                     </span>
 
-                                    {/* P2 Score */}
                                     <span className="text-center font-semibold text-5xl">
                                         {p2Entry ? p2Score : ""}
                                     </span>

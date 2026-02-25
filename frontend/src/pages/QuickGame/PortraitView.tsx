@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button"
 
-type LandscapeProps = {
+type PortraitProps = {
     settings: GameSettings;
     scores: number[];
     currentPlayer: number;
@@ -15,9 +15,10 @@ type LandscapeProps = {
     setHistory: React.Dispatch<React.SetStateAction<{ player: number; score: number }[]>>;
     legsWon: number[];
     setLegsWon: React.Dispatch<React.SetStateAction<number[]>>;
+    onThrow?: (score: number) => void; // ← ADDED for Challenge mode
 };
 
-export default function LandscapeView({
+export default function PortraitView({
     settings,
     scores,
     currentPlayer,
@@ -29,27 +30,30 @@ export default function LandscapeView({
     setHistory,
     legsWon,
     setLegsWon,
-}: LandscapeProps) {
+    onThrow, // ← ADDED
+}: PortraitProps) {
     const navigate = useNavigate();
 
     const legsToWin = Math.ceil(Number(settings.bestOf) / 2);
 
-     {/* REF VOOR ONDERSTE GEBIED */}
-        const bottomAreaRef = useRef<HTMLDivElement>(null);
-        const [bottomHeight, setBottomHeight] = useState(0);
+    // REF VOOR ONDERSTE GEBIED
+    const bottomAreaRef = useRef<HTMLDivElement>(null);
+    const [bottomHeight, setBottomHeight] = useState(0);
 
-        useEffect(() => {
-            if (bottomAreaRef.current) {
-                setBottomHeight(bottomAreaRef.current.offsetHeight);
-            }
-        }, [input, history]);
+    useEffect(() => {
+        if (bottomAreaRef.current) {
+            setBottomHeight(bottomAreaRef.current.offsetHeight);
+        }
+    }, [input, history]);
 
-    // editing: null of { index: number }
     const [editing, setEditing] = useState<{ index: number } | null>(null);
     const impossibleScores = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     const [inputError, setInputError] = useState(false);
     const [legsHistory, setLegsHistory] = useState<any[]>([]);
     const [matchHistory, setMatchHistory] = useState<any[]>([]);
+
+    // Check if in Challenge mode
+    const isChallengeMode = !!onThrow;
 
     // -----------------------------
     // HELPERS
@@ -123,6 +127,14 @@ export default function LandscapeView({
             return;
         }
 
+        // ✅ CHALLENGE MODE - send to API
+        if (isChallengeMode) {
+            onThrow!(score);
+            setInput("");
+            return;
+        }
+
+        // QUICK GAME MODE - local logic
         const newScore = scores[currentPlayer] - score;
 
         // BUST RULES
@@ -132,15 +144,11 @@ export default function LandscapeView({
             return;
         }
 
-        // ⭐ ALTIJD eerst history updaten
         const throwEntry = { player: currentPlayer, score };
-
         const updatedHistory = [...history, throwEntry];
         setHistory(updatedHistory);
+        setMatchHistory(prev => [...prev, throwEntry]);
 
-        setMatchHistory(prev => [...prev, throwEntry]); // ⭐ match history
-
-        // SCORES UPDATEN
         const updatedScores = [...scores];
         updatedScores[currentPlayer] = newScore;
         setScores(updatedScores);
@@ -151,11 +159,9 @@ export default function LandscapeView({
             updatedLegs[currentPlayer]++;
             setLegsWon(updatedLegs);
 
-            // ⭐ leg opslaan met checkout
             const newLegsHistory = [...legsHistory, updatedHistory];
             setLegsHistory(newLegsHistory);
 
-            // ⭐ matchHistory updaten
             const newMatchHistory = [...matchHistory, throwEntry];
             setMatchHistory(newMatchHistory);
 
@@ -167,8 +173,8 @@ export default function LandscapeView({
                         settings,
                         legsWon: updatedLegs,
                         scores: updatedScores,
-                        history: newMatchHistory,        // ⭐ volledige match
-                        legsHistory: newLegsHistory,     // ⭐ alle legs
+                        history: newMatchHistory,
+                        legsHistory: newLegsHistory,
                     },
                 });
                 return;
@@ -188,18 +194,25 @@ export default function LandscapeView({
     }
 
     function handleQuickScore(score: number) {
-        // visuele feedback
         setInput(String(score));
 
-        // Score mag niet hoger zijn dan resterende score
         if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
             setInput("");
             return;
         }
 
+        // ✅ CHALLENGE MODE
+        if (isChallengeMode) {
+            setTimeout(() => {
+                onThrow!(score);
+                setInput("");
+            }, 500);
+            return;
+        }
+
+        // QUICK GAME MODE
         const newScore = scores[currentPlayer] - score;
 
-        // BUST RULES
         if (newScore < 0 || newScore === 1) {
             setTimeout(() => {
                 setInput("");
@@ -213,18 +226,15 @@ export default function LandscapeView({
         setScores(updatedScores);
 
         const throwEntry = { player: currentPlayer, score };
-
         const updatedHistory = [...history, throwEntry];
         setHistory(updatedHistory);
-
-        setMatchHistory(prev => [...prev, throwEntry]); // ⭐ match history
+        setMatchHistory(prev => [...prev, throwEntry]);
 
         if (newScore === 0) {
             const updatedLegs = [...legsWon];
             updatedLegs[currentPlayer]++;
             setLegsWon(updatedLegs);
 
-            // ⭐ eerst opslaan
             setLegsHistory(prev => [...prev, history]);
 
             if (updatedLegs[currentPlayer] >= legsToWin) {
@@ -236,13 +246,11 @@ export default function LandscapeView({
                         scores: updatedScores,
                         history: matchHistory,
                         legsHistory: [...legsHistory, history],
-
                     },
                 });
                 return;
             }
 
-            // ⭐ dan resetten
             setScores([Number(settings.startScore), Number(settings.startScore)]);
             setHistory([]);
             setInput("");
@@ -256,36 +264,23 @@ export default function LandscapeView({
         }, 500);
     }
 
-    /* Gemiddelde berekenen */
     function getLegAverage(playerIndex: number) {
-        // Startscore
         const start = Number(settings.startScore);
-
-        // Totaal gegooide punten = startscore - huidige score
         const scored = start - scores[playerIndex];
-
-        // Aantal darts = aantal entries in history van deze speler × 3
         const dartsThrown = history.filter(h => h.player === playerIndex).length * 3;
 
         if (dartsThrown === 0) return 0;
-
-        // Leg average = (punten / darts) × 3
         return ((scored / dartsThrown) * 3).toFixed(2);
     }
 
-
-    // dartbot 
-
     function throwBotScore() {
         const avg = settings.botAverage ?? 60;
-
         const variation = Math.floor(Math.random() * 30) - 15;
         let score = avg + variation;
 
         score = Math.max(0, Math.min(180, score));
         score = Math.min(score, scores[currentPlayer]);
 
-        // Onmogelijke scores
         if (impossibleScores.includes(score)) {
             score -= 1;
         }
@@ -307,199 +302,207 @@ export default function LandscapeView({
     // RENDER
     // -----------------------------
     return (
-    <div className="flex flex-col w-full p-4 gap-6 h-[calc(100vh-4rem)] relative">
+        <div className="flex flex-col w-full p-4 gap-6 h-[calc(100vh-4rem)] relative">
 
-        {/* INPUT OVERLAY */}
-        {input && !editing && (
-            <div
-                className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center"
-                style={{
-                    top: 0,
-                    bottom: Math.max(0, bottomHeight + 30) , // ⭐ overlay stopt boven keypad
-                }}
-            >
+            {/* INPUT OVERLAY */}
+            {input && !editing && (
                 <div
-                    className={`text-[20rem] font-bold font-mono ${
-                        inputError ? "text-red-500" : "text-white"
-                    }`}
-                >
-                    {input}
-                </div>
-            </div>
-        )}
-
-{editing && (
-    <div
-        className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg"
-        style={{
-            top: 0,
-            bottom: Math.max(0, bottomHeight + 30), // ⭐ zelfde hoogte als input overlay
-        }}
-    >
-        <div className="bg-white dark:bg-gray-900 p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
-            <h2 className="text-xl font-bold mb-4">
-                Nieuwe score ingeven via toetsenbord
-            </h2>
-
-            <p className="text-lg mb-2">
-                Huidige waarde: <b>{history[editing.index]?.score ?? "-"}</b>
-            </p>
-
-            <p className="text-gray-500 mb-6">
-                Tik een nieuwe score in op het toetsenbord en druk op OK.
-            </p>
-
-            <p className="text-4xl font-bold mb-4 bg-backgroundMuted py-4">
-                {input || 0}
-            </p>
-
-            <div className="flex justify-between">
-                <Button
-                    className="px-4 py-2 rounded"
-                    variant="ghost"
-                    onClick={() => {
-                        setEditing(null);
-                        setInput("");
+                    className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center"
+                    style={{
+                        top: 0,
+                        bottom: Math.max(0, bottomHeight + 30),
                     }}
                 >
-                    Annuleren
-                </Button>
-
-                <Button
-                    className="px-4 py-2"
-                    onClick={handleSubmit}
-                >
-                    Bevestigen
-                </Button>
-            </div>
-        </div>
-    </div>
-)}
-        {/* SCOREPANELS */}
-        <div className="flex flex-col gap-4 w-full">
-            <div className="flex flex-row gap-4 w-full">
-                {settings.players.map((player, index) => (
                     <div
-                        key={index}
-                        className={`bg-secondary rounded-xl shadow p-6 flex flex-col gap-2 w-full ${
-                            index === currentPlayer ? "border-4 border-primary" : ""
+                        className={`text-[20rem] font-bold font-mono ${
+                            inputError ? "text-red-500" : "text-white"
                         }`}
                     >
-                        <h2 className="text-lg font-bold">{player}</h2>
+                        {input}
+                    </div>
+                </div>
+            )}
 
-                        <div className="flex items-center justify-between">
-                            <p className="text-6xl font-bold">{scores[index]}</p>
-                            <p className="text-lg font-semibold bg-primary text-secondary px-4 py-1 rounded">
-                                {legsWon[index]}
-                            </p>
-                        </div>
+            {/* EDIT MODAL */}
+            {editing && (
+                <div
+                    className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg"
+                    style={{
+                        top: 0,
+                        bottom: Math.max(0, bottomHeight + 30),
+                    }}
+                >
+                    <div className="bg-white dark:bg-gray-900 p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
+                        <h2 className="text-xl font-bold mb-4">
+                            Nieuwe score ingeven via toetsenbord
+                        </h2>
 
-                        <div className="text-gray-500 text-sm">
-                            Leg Avg: {getLegAverage(index)}
+                        <p className="text-lg mb-2">
+                            Huidige waarde: <b>{history[editing.index]?.score ?? "-"}</b>
+                        </p>
+
+                        <p className="text-gray-500 mb-6">
+                            Tik een nieuwe score in op het toetsenbord en druk op OK.
+                        </p>
+
+                        <p className="text-4xl font-bold mb-4 bg-backgroundMuted py-4">
+                            {input || 0}
+                        </p>
+
+                        <div className="flex justify-between">
+                            <Button
+                                className="px-4 py-2 rounded"
+                                variant="ghost"
+                                onClick={() => {
+                                    setEditing(null);
+                                    setInput("");
+                                }}
+                            >
+                                Annuleren
+                            </Button>
+
+                            <Button
+                                className="px-4 py-2"
+                                onClick={handleSubmit}
+                            >
+                                Bevestigen
+                            </Button>
                         </div>
                     </div>
-                ))}
-            </div>
-        </div>
+                </div>
+            )}
 
-        {/* HISTORY */}
-        <div className="px-4 rounded-xl h-full overflow-y-auto no-scrollbar">
-            {Array.from({ length: Math.ceil(history.length / 2) })
-                .map((_, roundIndex) => roundIndex)
-                .reverse()
-                .map((roundIndex) => {
-                    const p1Entry = history[roundIndex * 2];
-                    const p2Entry = history[roundIndex * 2 + 1];
-
-                    let p1Score = Number(settings.startScore);
-                    let p2Score = Number(settings.startScore);
-
-                    for (let i = 0; i <= roundIndex * 2 + 1; i++) {
-                        const h = history[i];
-                        if (!h) break;
-                        if (h.player === 0) p1Score -= h.score;
-                        if (h.player === 1) p2Score -= h.score;
-                    }
-
-                    const darts = (roundIndex + 1) * 3;
-
-                    return (
+            {/* SCOREPANELS */}
+            <div className="flex flex-col gap-4 w-full">
+                <div className="flex flex-row gap-4 w-full">
+                    {settings.players.map((player, index) => (
                         <div
-                            key={roundIndex}
-                            className="grid grid-cols-5 gap-2 border-b py-3 text-sm items-center"
+                            key={index}
+                            className={`bg-secondary rounded-xl shadow p-6 flex flex-col gap-2 w-full ${
+                                index === currentPlayer ? "border-4 border-primary" : ""
+                            }`}
                         >
-                            {/* P1 Throw */}
-                                    <span
-                                        className="text-center text-3xl cursor-pointer hover:text-blue-500"
-                                        onClick={() => {
-                                            if (!p1Entry) return;
-                                            setEditing({ index: roundIndex * 2 });
-                                            setInput("");
-                                        }}
-                                    >
-                                        {p1Entry?.score ?? "-"}
-                                    </span>
-                            <span className="text-center font-semibold text-3xl">{p1Score}</span>
-                            <span className="text-center font-semibold text-xl text-gray-400">{darts}</span>
-                            <span className="text-center text-3xl">{p2Entry?.score ?? ""}</span>
-                            <span className="text-center font-semibold text-3xl">{p2Entry ? p2Score : ""}</span>
+                            <h2 className="text-lg font-bold">{player}</h2>
+
+                            <div className="flex items-center justify-between">
+                                <p className="text-6xl font-bold">{scores[index]}</p>
+                                <p className="text-lg font-semibold bg-primary text-secondary px-4 py-1 rounded">
+                                    {legsWon[index]}
+                                </p>
+                            </div>
+
+                            <div className="text-gray-500 text-sm">
+                                Leg Avg: {getLegAverage(index)}
+                            </div>
                         </div>
-                    );
-                })}
-        </div>
-
-        {/* QUICK SCORES + KEYPAD */}
-        <div ref={bottomAreaRef} className="flex flex-col gap-2">
-
-            {/* QUICK SCORES */}
-            <div className="flex gap-2">
-                {[45, 57, 60, 85, 100, 140, 180].map((score) => (
-                    <button
-                        key={score}
-                        onClick={() => handleQuickScore(score)}
-                        className="bg-secondary py-3 px-4 rounded-lg font-semibold w-full text-primary"
-                    >
-                        {score}
-                    </button>
-                ))}
+                    ))}
+                </div>
             </div>
 
-            {/* KEYPAD */}
-            <div className="grid grid-cols-3 gap-2 w-full">
-                {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
+            {/* HISTORY */}
+            <div className="px-4 rounded-xl h-full overflow-y-auto no-scrollbar">
+                {Array.from({ length: Math.ceil(history.length / 2) })
+                    .map((_, roundIndex) => roundIndex)
+                    .reverse()
+                    .map((roundIndex) => {
+                        const p1Entry = history[roundIndex * 2];
+                        const p2Entry = history[roundIndex * 2 + 1];
+
+                        let p1Score = Number(settings.startScore);
+                        let p2Score = Number(settings.startScore);
+
+                        for (let i = 0; i <= roundIndex * 2 + 1; i++) {
+                            const h = history[i];
+                            if (!h) break;
+                            if (h.player === 0) p1Score -= h.score;
+                            if (h.player === 1) p2Score -= h.score;
+                        }
+
+                        const darts = (roundIndex + 1) * 3;
+
+                        return (
+                            <div
+                                key={roundIndex}
+                                className="grid grid-cols-5 gap-2 border-b py-3 text-sm items-center"
+                            >
+                                <span
+                                    className="text-center text-3xl cursor-pointer hover:text-blue-500"
+                                    onClick={() => {
+                                        if (!p1Entry || isChallengeMode) return;
+                                        setEditing({ index: roundIndex * 2 });
+                                        setInput("");
+                                    }}
+                                >
+                                    {p1Entry?.score ?? "-"}
+                                </span>
+                                <span className="text-center font-semibold text-3xl">{p1Score}</span>
+                                <span className="text-center font-semibold text-xl text-gray-400">{darts}</span>
+                                <span
+                                    className="text-center text-3xl cursor-pointer hover:text-blue-500"
+                                    onClick={() => {
+                                        if (!p2Entry || isChallengeMode) return;
+                                        setEditing({ index: roundIndex * 2 + 1 });
+                                        setInput("");
+                                    }}
+                                >
+                                    {p2Entry?.score ?? ""}
+                                </span>
+                                <span className="text-center font-semibold text-3xl">{p2Entry ? p2Score : ""}</span>
+                            </div>
+                        );
+                    })}
+            </div>
+
+            {/* QUICK SCORES + KEYPAD */}
+            <div ref={bottomAreaRef} className="flex flex-col gap-2">
+
+                {/* QUICK SCORES */}
+                <div className="flex gap-2">
+                    {[45, 57, 60, 85, 100, 140, 180].map((score) => (
+                        <button
+                            key={score}
+                            onClick={() => handleQuickScore(score)}
+                            className="bg-secondary py-3 px-4 rounded-lg font-semibold w-full text-primary"
+                        >
+                            {score}
+                        </button>
+                    ))}
+                </div>
+
+                {/* KEYPAD */}
+                <div className="grid grid-cols-3 gap-2 w-full">
+                    {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
+                        <button
+                            key={n}
+                            onClick={() => handleNumber(n)}
+                            className="bg-secondary text-primary py-3 rounded-lg text-2xl font-bold"
+                        >
+                            {n}
+                        </button>
+                    ))}
+
                     <button
-                        key={n}
-                        onClick={() => handleNumber(n)}
-                        className="bg-secondary text-primary py-3 rounded-lg text-2xl font-bold"
+                        onClick={handleDelete}
+                        className="bg-red-600 text-white py-4 rounded-lg text-xl font-bold"
                     >
-                        {n}
+                        DEL
                     </button>
-                ))}
 
-                <button
-                    onClick={handleDelete}
-                    className="bg-red-600 text-white py-4 rounded-lg text-xl font-bold"
-                >
-                    DEL
-                </button>
+                    <button
+                        onClick={() => handleNumber("0")}
+                        className="bg-secondary text-primary py-4 rounded-lg text-2xl font-bold"
+                    >
+                        0
+                    </button>
 
-                <button
-                    onClick={() => handleNumber("0")}
-                    className="bg-secondary text-primary py-4 rounded-lg text-2xl font-bold"
-                >
-                    0
-                </button>
-
-                <button
-                    onClick={handleSubmit}
-                    className="bg-green-600 text-white py-4 rounded-lg text-xl font-bold"
-                >
-                    OK
-                </button>
+                    <button
+                        onClick={handleSubmit}
+                        className="bg-green-600 text-white py-4 rounded-lg text-xl font-bold"
+                    >
+                        OK
+                    </button>
+                </div>
             </div>
         </div>
-    </div>
-);
-
-
+    );
 }

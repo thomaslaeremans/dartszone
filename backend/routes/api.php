@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\DartsMatchController;
 use App\Http\Controllers\Api\TournamentController;
 use App\Http\Controllers\Api\FriendController;
+use App\Http\Controllers\Api\ChallengeController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -43,6 +44,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/friends/add', [FriendController::class, 'add']);
     Route::post('/friends/{id}/accept', [FriendController::class, 'accept']);
     Route::delete('/friends/{id}', [FriendController::class, 'remove']);
+
+
+    // Challenges
+    Route::get('/challenges', [ChallengeController::class, 'index']);
+    Route::post('/challenges', [ChallengeController::class, 'store']);
+    Route::post('/challenges/{id}/accept', [ChallengeController::class, 'accept']);
+    Route::post('/challenges/{id}/decline', [ChallengeController::class, 'decline']);
+    Route::post('/challenges/{id}/throw', [ChallengeController::class, 'throw']);
+    Route::get('/challenges/{id}', [ChallengeController::class, 'show']);
 
 
 

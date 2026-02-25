@@ -3,10 +3,13 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
+import { useChallenges } from "@/context/ChallengeContext";
+import ChallengeNotifications from "@/components/Challenges/ChallengeNotifications";
 
 export default function DashboardLayout() {
   const { pathname } = useLocation();
   const isDartboard = pathname === "/dartboard";
+  const { showNotification, setShowNotification } = useChallenges();
 
   return (
     <SidebarProvider style={{ "--sidebar-width-icon": "4rem" } as React.CSSProperties}>
@@ -29,6 +32,12 @@ export default function DashboardLayout() {
       </div>
 
       <Toaster />
+      
+      {/* Alleen de auto-popup modal, geen button */}
+      <ChallengeNotifications 
+        open={showNotification} 
+        onClose={() => setShowNotification(false)} 
+      />
     </SidebarProvider>
   );
 }

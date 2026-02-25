@@ -3,11 +3,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Search, UserPlus, UserMinus, Users, MoreVertical, MessageCircle, Trophy } from "lucide-react";
+import { Search, UserPlus, UserMinus, Users, MoreVertical, Trophy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { friendAPI } from "@/services/friendService";
 import { Badge } from "@/components/ui/badge";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import ChallengeModal from "./Challengemodal";
 
 interface User {
   id: number;
@@ -16,7 +17,7 @@ interface User {
   avatar?: string;
   is_online?: boolean;
   stats?: {
-    average_score: number;
+    average_score?: number;
     total_games?: number;
     win_percentage?: number;
   };
@@ -36,6 +37,8 @@ export default function Friends() {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [challengeModalOpen, setChallengeModalOpen] = useState(false);
+  const [selectedOpponent, setSelectedOpponent] = useState<{id: number; name: string} | null>(null);
 
   useEffect(() => {
     fetchFriends();
@@ -120,11 +123,17 @@ export default function Friends() {
     }
   };
 
+  const handleChallengeClick = (friend: Friend) => {
+    setSelectedOpponent({ id: friend.friend.id, name: friend.friend.name });
+    setChallengeModalOpen(true);
+  };
+
   const acceptedFriends = friends
-  .filter(f => f.status === 'accepted')
-  .sort((a, b) => {
-    return (b.friend.is_online ? 1 : 0) - (a.friend.is_online ? 1 : 0);
-  });
+    .filter(f => f.status === 'accepted')
+    .sort((a, b) => {
+      return (b.friend.is_online ? 1 : 0) - (a.friend.is_online ? 1 : 0);
+    });
+    
   const pendingFriends = friends.filter(f => f.status === 'pending' && f.received === true);
 
   return (
@@ -184,7 +193,7 @@ export default function Friends() {
         </CardContent>
       </Card>
 
-      {/* Pending Requests - ALLEEN ontvangen */}
+      {/* Pending Requests */}
       {pendingFriends.length > 0 && (
         <Card>
           <CardHeader>
@@ -193,22 +202,20 @@ export default function Friends() {
           <CardContent>
             <div className="space-y-2">
               {pendingFriends.map((friend: any) => (
-                <div key={friend.id}>
-                  <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
-                        <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">{friend.friend.name}</p>
-                        <p className="text-sm text-muted-foreground">Wil vrienden worden</p>
-                      </div>
+                <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
+                  <div className="flex items-center gap-3">
+                    <Avatar>
+                      <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
+                      <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-medium">{friend.friend.name}</p>
+                      <p className="text-sm text-muted-foreground">Wil vrienden worden</p>
                     </div>
-                    <Button size="sm" onClick={() => handleAcceptFriend(friend.id)}>
-                      Accepteren
-                    </Button>
                   </div>
+                  <Button size="sm" onClick={() => handleAcceptFriend(friend.id)}>
+                    Accepteren
+                  </Button>
                 </div>
               ))}
             </div>
@@ -216,7 +223,7 @@ export default function Friends() {
         </Card>
       )}
 
-      {/* Friends List - NO CARD */}
+      {/* Friends List */}
       <div className="space-y-4">
         <h2 className="text-2xl font-bold flex items-center gap-2">
           <Users className="w-6 h-6" />
@@ -241,7 +248,6 @@ export default function Friends() {
                       <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
                       <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    {/* Online indicator */}
                     {friend.friend.is_online && (
                       <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
                     )}
@@ -249,12 +255,16 @@ export default function Friends() {
                   <div>
                     <p className="font-medium">{friend.friend.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      Gem: {friend.friend.stats?.average_score || '0'}
+                      Gem: {friend.friend.stats?.average_score ?? '0'}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {friend.friend.is_online && (<Badge className="bg-green-100 text-green-700 border border-green-700 dark:bg-green-950 dark:text-green-500 dark:border-green-500">● Online</Badge>)}
+                  {friend.friend.is_online && (
+                    <Badge className="bg-green-100 text-green-700 border border-green-700 dark:bg-green-950 dark:text-green-500 dark:border-green-500">
+                      ● Online
+                    </Badge>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button size="sm" variant="outline">
@@ -262,7 +272,7 @@ export default function Friends() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => {/* Challenge to game */ }}>
+                      <DropdownMenuItem onClick={() => handleChallengeClick(friend)}>
                         <Trophy className="mr-2 h-4 w-4" />
                         Uitdagen voor game
                       </DropdownMenuItem>
@@ -281,6 +291,15 @@ export default function Friends() {
           </div>
         )}
       </div>
+
+      {/* Challenge Modal */}
+      {selectedOpponent && (
+        <ChallengeModal
+          open={challengeModalOpen}
+          onClose={() => setChallengeModalOpen(false)}
+          opponent={selectedOpponent}
+        />
+      )}
     </div>
   );
 }

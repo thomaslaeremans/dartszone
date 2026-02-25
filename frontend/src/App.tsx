@@ -18,7 +18,9 @@ import MatchDetail from "./pages/MatchDetail";
 import TournamentOverview from "./pages/Tournaments/Overview";
 import CreateTournament from "./pages/Tournaments/Create";
 import TournamentDetail from "./pages/Tournaments/Detail";
-import Friends from "./pages/Friends";
+import Friends from "./pages/Friends/Friends";
+import ChallengeDartboard from "@/pages/Challenges/ChallengeDartboard";
+
 
 function AppRoutes() {
   const location = useLocation();
@@ -61,6 +63,7 @@ function AppRoutes() {
         <Route path="/users/:id" element={<UserProfile />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/friends" element={<Friends />} />
+        <Route path="/challenge/:id" element={<ChallengeDartboard />} />
 
         
         
