@@ -14,7 +14,7 @@ class FriendController extends Controller
 
         // Vrienden waar JIJ de aanvrager bent
         $sentRequests = Friend::where('user_id', $userId)
-            ->with('friend')
+            ->with(['friend', 'friend.stats'])
             ->get()
             ->map(function ($friend) {
                 return [
@@ -26,7 +26,7 @@ class FriendController extends Controller
 
         // Vrienden waar JIJ bent uitgenodigd
         $receivedRequests = Friend::where('friend_id', $userId)
-            ->with('user')
+            ->with(['user', 'user.stats'])
             ->get()
             ->map(function ($friend) {
                 return [

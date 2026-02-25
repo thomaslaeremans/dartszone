@@ -3,9 +3,11 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Search, UserPlus, UserMinus, Users } from "lucide-react";
+import { Search, UserPlus, UserMinus, Users, MoreVertical, MessageCircle, Trophy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { friendAPI } from "@/services/friendService";
+import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 
 interface User {
   id: number;
@@ -13,6 +15,11 @@ interface User {
   email: string;
   avatar?: string;
   is_online?: boolean;
+  stats?: {
+    average_score: number;
+    total_games?: number;
+    win_percentage?: number;
+  };
 }
 
 interface Friend {
@@ -113,7 +120,11 @@ export default function Friends() {
     }
   };
 
-  const acceptedFriends = friends.filter(f => f.status === 'accepted');
+  const acceptedFriends = friends
+  .filter(f => f.status === 'accepted')
+  .sort((a, b) => {
+    return (b.friend.is_online ? 1 : 0) - (a.friend.is_online ? 1 : 0);
+  });
   const pendingFriends = friends.filter(f => f.status === 'pending' && f.received === true);
 
   return (
@@ -183,7 +194,7 @@ export default function Friends() {
             <div className="space-y-2">
               {pendingFriends.map((friend: any) => (
                 <div key={friend.id}>
-                    <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
+                  <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
                     <div className="flex items-center gap-3">
                       <Avatar>
                         <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
@@ -221,7 +232,7 @@ export default function Friends() {
             <p className="text-sm text-muted-foreground">Zoek hierboven naar spelers!</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {acceptedFriends.map((friend) => (
               <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg bg-card">
                 <div className="flex items-center gap-3">
@@ -238,21 +249,33 @@ export default function Friends() {
                   <div>
                     <p className="font-medium">{friend.friend.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {friend.friend.is_online ? (
-                        <span className="text-green-600">● Online</span>
-                      ) : (
-                        friend.friend.email
-                      )}
+                      Gem: {friend.friend.stats?.average_score || '0'}
                     </p>
                   </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => handleRemoveFriend(friend.id)}
-                >
-                  <UserMinus className="w-4 h-4" />
-                </Button>
+                <div className="flex items-center gap-2">
+                  {friend.friend.is_online && (<Badge className="bg-green-100 text-green-700 border border-green-700 dark:bg-green-950 dark:text-green-500 dark:border-green-500">● Online</Badge>)}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="outline">
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => {/* Challenge to game */ }}>
+                        <Trophy className="mr-2 h-4 w-4" />
+                        Uitdagen voor game
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => handleRemoveFriend(friend.id)}
+                        className="text-destructive"
+                      >
+                        <UserMinus className="mr-2 h-4 w-4" />
+                        Verwijderen
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
             ))}
           </div>
