@@ -12,7 +12,8 @@ import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 
 import logo from "@/assets/logo.png";
-import background from "@/assets/images-optimized/splashscreen.jpg";
+import logoWhite from "@/assets/logo-white.png";
+import background from "@/assets/splashscreen.jpg";
 
 const loginSchema = z.object({
   email: z.string().email("Ongeldig e-mailadres"),
@@ -57,7 +58,10 @@ export default function Login() {
     <div className="min-h-screen w-full flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <img src={logo} alt="DartsZone Logo" className="w-32 mb-4" />
+          {/* Light mode logo */}
+          <img src={logo} alt="DartsZone Logo" className="w-32 mb-4 dark:hidden" />
+          {/* Dark mode logo */}
+          <img src={logoWhite} alt="DartsZone Logo" className="w-32 mb-4 hidden dark:block" />
 
           <div className="w-full text-left">
             <CardTitle className="text-2xl mb-2">Aanmelden</CardTitle>

@@ -242,10 +242,13 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
     }
   };
 
+  const [groupStageEnded, setGroupStageEnded] = useState(false);
+
   const handleEndGroupStage = async () => {
     setIsEndingGroupStage(true);
     try {
       await tournamentAPI.endGroupStage(tournament.id);
+      setGroupStageEnded(true);
       toast({
         title: "Groepsfase beëindigd!",
         description: "Knockout schema wordt nu gegenereerd.",
@@ -293,7 +296,7 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
     <div className="pt-4 space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-3xl font-bold">Wedstrijdschema</h2>
-        {isOwner && allMatchesCompleted && (
+        {isOwner && allMatchesCompleted && !groupStageEnded &&(
           <Button 
             onClick={() => setShowEndGroupStageDialog(true)}
             className="bg-green-600 hover:bg-green-700"

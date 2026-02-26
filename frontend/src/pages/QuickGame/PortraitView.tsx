@@ -15,7 +15,8 @@ type PortraitProps = {
     setHistory: React.Dispatch<React.SetStateAction<{ player: number; score: number }[]>>;
     legsWon: number[];
     setLegsWon: React.Dispatch<React.SetStateAction<number[]>>;
-    onThrow?: (score: number) => void; // ← ADDED for Challenge mode
+    onThrow?: (score: number) => void;
+    disabled?: boolean;
 };
 
 export default function PortraitView({
@@ -30,13 +31,13 @@ export default function PortraitView({
     setHistory,
     legsWon,
     setLegsWon,
-    onThrow, // ← ADDED
+    onThrow,
+    disabled = false,
 }: PortraitProps) {
     const navigate = useNavigate();
 
     const legsToWin = Math.ceil(Number(settings.bestOf) / 2);
 
-    // REF VOOR ONDERSTE GEBIED
     const bottomAreaRef = useRef<HTMLDivElement>(null);
     const [bottomHeight, setBottomHeight] = useState(0);
 
@@ -52,12 +53,8 @@ export default function PortraitView({
     const [legsHistory, setLegsHistory] = useState<any[]>([]);
     const [matchHistory, setMatchHistory] = useState<any[]>([]);
 
-    // Check if in Challenge mode
     const isChallengeMode = !!onThrow;
 
-    // -----------------------------
-    // HELPERS
-    // -----------------------------
     function recalcScoresFromHistory(updatedHistory: { player: number; score: number }[]) {
         const start = Number(settings.startScore);
         const newScores = Array(settings.players.length).fill(start) as number[];
@@ -86,9 +83,6 @@ export default function PortraitView({
         setScores(recalculatedScores);
     }
 
-    // -----------------------------
-    // KEYPAD LOGICA
-    // -----------------------------
     function handleNumber(n: string) {
         setInputError(false);
         if (input.length < 3) {
@@ -102,7 +96,6 @@ export default function PortraitView({
     }
 
     function handleSubmit() {
-        // EDITING MODE
         if (editing !== null) {
             if (input === "") return;
             const newScore = Number(input);
@@ -114,7 +107,6 @@ export default function PortraitView({
             return;
         }
 
-        // NORMALE INVOER
         const score = Number(input);
 
         if (
@@ -127,17 +119,14 @@ export default function PortraitView({
             return;
         }
 
-        // ✅ CHALLENGE MODE - send to API
         if (isChallengeMode) {
             onThrow!(score);
             setInput("");
             return;
         }
 
-        // QUICK GAME MODE - local logic
         const newScore = scores[currentPlayer] - score;
 
-        // BUST RULES
         if (newScore < 0 || newScore === 1) {
             setInput("");
             setCurrentPlayer((currentPlayer + 1) % settings.players.length);
@@ -153,7 +142,6 @@ export default function PortraitView({
         updatedScores[currentPlayer] = newScore;
         setScores(updatedScores);
 
-        // WIN LEG
         if (newScore === 0) {
             const updatedLegs = [...legsWon];
             updatedLegs[currentPlayer]++;
@@ -165,7 +153,6 @@ export default function PortraitView({
             const newMatchHistory = [...matchHistory, throwEntry];
             setMatchHistory(newMatchHistory);
 
-            // MATCH WIN?
             if (updatedLegs[currentPlayer] >= legsToWin) {
                 navigate("/endgame", {
                     state: {
@@ -180,7 +167,6 @@ export default function PortraitView({
                 return;
             }
 
-            // NIEUWE LEG
             setScores([Number(settings.startScore), Number(settings.startScore)]);
             setHistory([]);
             setInput("");
@@ -188,7 +174,6 @@ export default function PortraitView({
             return;
         }
 
-        // VOLGENDE SPELER
         setCurrentPlayer((currentPlayer + 1) % settings.players.length);
         setInput("");
     }
@@ -201,7 +186,6 @@ export default function PortraitView({
             return;
         }
 
-        // ✅ CHALLENGE MODE
         if (isChallengeMode) {
             setTimeout(() => {
                 onThrow!(score);
@@ -210,7 +194,6 @@ export default function PortraitView({
             return;
         }
 
-        // QUICK GAME MODE
         const newScore = scores[currentPlayer] - score;
 
         if (newScore < 0 || newScore === 1) {
@@ -298,13 +281,9 @@ export default function PortraitView({
         return () => clearTimeout(timer);
     }, [currentPlayer]);
 
-    // -----------------------------
-    // RENDER
-    // -----------------------------
     return (
         <div className="flex flex-col w-full p-4 gap-6 h-[calc(100vh-4rem)] relative">
 
-            {/* INPUT OVERLAY */}
             {input && !editing && (
                 <div
                     className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center"
@@ -323,7 +302,6 @@ export default function PortraitView({
                 </div>
             )}
 
-            {/* EDIT MODAL */}
             {editing && (
                 <div
                     className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg"
@@ -372,7 +350,6 @@ export default function PortraitView({
                 </div>
             )}
 
-            {/* SCOREPANELS */}
             <div className="flex flex-col gap-4 w-full">
                 <div className="flex flex-row gap-4 w-full">
                     {settings.players.map((player, index) => (
@@ -399,7 +376,6 @@ export default function PortraitView({
                 </div>
             </div>
 
-            {/* HISTORY */}
             <div className="px-4 rounded-xl h-full overflow-y-auto no-scrollbar">
                 {Array.from({ length: Math.ceil(history.length / 2) })
                     .map((_, roundIndex) => roundIndex)
@@ -454,7 +430,16 @@ export default function PortraitView({
             </div>
 
             {/* QUICK SCORES + KEYPAD */}
-            <div ref={bottomAreaRef} className="flex flex-col gap-2">
+            <div ref={bottomAreaRef} className="flex flex-col gap-2 relative">
+                {/* ✅ Overlay over keypad */}
+                {disabled && (
+                    <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center rounded-lg">
+                        <div className="text-center">
+                            <p className="text-xl font-bold">Niet jouw beurt</p>
+                            <p className="text-sm text-muted-foreground mt-2">Wachten op tegenstander...</p>
+                        </div>
+                    </div>
+                )}
 
                 {/* QUICK SCORES */}
                 <div className="flex gap-2">

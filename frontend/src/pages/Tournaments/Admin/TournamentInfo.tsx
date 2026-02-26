@@ -151,7 +151,6 @@ export default function TournamentInfo({ tournament, isOwner = false }: Tourname
 
     const updateField = (field: string, value: any) => {
         setFormData((prev: any) => ({ ...prev, [field]: value }));
-        // Clear error for this field
         if (errors[field]) {
             setErrors((prev) => {
                 const newErrors = { ...prev };
@@ -190,7 +189,6 @@ export default function TournamentInfo({ tournament, isOwner = false }: Tourname
 
             {/* Row 1: Basis informatie + Toernooi instellingen */}
             <div className="flex flex-col md:flex-row gap-6">
-                {/* STEP 1 STYLE: Basis informatie */}
                 <Card className="flex-1">
                     <CardHeader>
                         <CardTitle>Basis informatie</CardTitle>
@@ -332,7 +330,6 @@ export default function TournamentInfo({ tournament, isOwner = false }: Tourname
                     </CardContent>
                 </Card>
 
-                {/* STEP 2 STYLE: Toernooi instellingen */}
                 <Card className="flex-1">
                     <CardHeader>
                         <CardTitle>Toernooi instellingen</CardTitle>
@@ -362,16 +359,11 @@ export default function TournamentInfo({ tournament, isOwner = false }: Tourname
                         <Separator />
 
                         <div className="flex items-center space-x-2">
-                            {isEditing ? (
-                                <Switch
-                                    checked={formData.has_group_stage}
-                                    onCheckedChange={(checked) => updateField("has_group_stage", checked)}
-                                />
-                            ) : (
-                                <div className={`w-10 h-6 rounded-full ${formData.has_group_stage ? 'bg-primary' : 'bg-gray-300'} relative transition-colors`}>
-                                    <div className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${formData.has_group_stage ? 'translate-x-5' : 'translate-x-1'}`} />
-                                </div>
-                            )}
+                            <Switch
+                                checked={formData.has_group_stage}
+                                disabled={!isEditing}
+                                onCheckedChange={(checked) => updateField("has_group_stage", checked)}
+                            />
                             <Label>Met groepsfase</Label>
                         </div>
                         <p className="text-xs text-muted-foreground pl-12">
@@ -381,16 +373,11 @@ export default function TournamentInfo({ tournament, isOwner = false }: Tourname
                         <Separator />
 
                         <div className="flex items-center space-x-2">
-                            {isEditing ? (
-                                <Switch
-                                    checked={formData.has_consolation_knockout}
-                                    onCheckedChange={(checked) => updateField("has_consolation_knockout", checked)}
-                                />
-                            ) : (
-                                <div className={`w-10 h-6 rounded-full ${formData.has_consolation_knockout ? 'bg-primary' : 'bg-gray-300'} relative transition-colors`}>
-                                    <div className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${formData.has_consolation_knockout ? 'translate-x-5' : 'translate-x-1'}`} />
-                                </div>
-                            )}
+                            <Switch
+                                checked={formData.has_consolation_knockout}
+                                disabled={!isEditing}
+                                onCheckedChange={(checked) => updateField("has_consolation_knockout", checked)}
+                            />
                             <Label>Consolation knockout</Label>
                         </div>
                         <p className="text-xs text-muted-foreground pl-12">
@@ -402,23 +389,17 @@ export default function TournamentInfo({ tournament, isOwner = false }: Tourname
 
             {/* Row 2: Registratie & opties + Locatie */}
             <div className="flex flex-col md:flex-row gap-6">
-                {/* STEP 3 STYLE: Registratie & opties */}
                 <Card className="flex-1">
                     <CardHeader>
                         <CardTitle>Registratie & opties</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex items-center space-x-2">
-                            {isEditing ? (
-                                <Switch
-                                    checked={formData.allow_online_registration}
-                                    onCheckedChange={(checked) => updateField("allow_online_registration", checked)}
-                                />
-                            ) : (
-                                <div className={`w-10 h-6 rounded-full ${formData.allow_online_registration ? 'bg-primary' : 'bg-gray-300'} relative transition-colors`}>
-                                    <div className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${formData.allow_online_registration ? 'translate-x-5' : 'translate-x-1'}`} />
-                                </div>
-                            )}
+                            <Switch
+                                checked={formData.allow_online_registration}
+                                disabled={!isEditing}
+                                onCheckedChange={(checked) => updateField("allow_online_registration", checked)}
+                            />
                             <Label>Online registratie toestaan</Label>
                         </div>
 
@@ -497,36 +478,25 @@ export default function TournamentInfo({ tournament, isOwner = false }: Tourname
                         <Separator />
 
                         <div className="flex items-center space-x-2">
-                            {isEditing ? (
-                                <Switch
-                                    checked={formData.tablet_scoring}
-                                    onCheckedChange={(checked) => updateField("tablet_scoring", checked)}
-                                />
-                            ) : (
-                                <div className={`w-10 h-6 rounded-full ${formData.tablet_scoring ? 'bg-primary' : 'bg-gray-300'} relative transition-colors`}>
-                                    <div className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${formData.tablet_scoring ? 'translate-x-5' : 'translate-x-1'}`} />
-                                </div>
-                            )}
+                            <Switch
+                                checked={formData.tablet_scoring}
+                                disabled={!isEditing}
+                                onCheckedChange={(checked) => updateField("tablet_scoring", checked)}
+                            />
                             <Label>Tablet scoren</Label>
                         </div>
 
                         <div className="flex items-center space-x-2">
-                            {isEditing ? (
-                                <Switch
-                                    checked={formData.money_in_out}
-                                    onCheckedChange={(checked) => updateField("money_in_out", checked)}
-                                />
-                            ) : (
-                                <div className={`w-10 h-6 rounded-full ${formData.money_in_out ? 'bg-primary' : 'bg-gray-300'} relative transition-colors`}>
-                                    <div className={`w-4 h-4 rounded-full bg-white absolute top-1 transition-transform ${formData.money_in_out ? 'translate-x-5' : 'translate-x-1'}`} />
-                                </div>
-                            )}
+                            <Switch
+                                checked={formData.money_in_out}
+                                disabled={!isEditing}
+                                onCheckedChange={(checked) => updateField("money_in_out", checked)}
+                            />
                             <Label>Geld in / geld uit</Label>
                         </div>
                     </CardContent>
                 </Card>
 
-                {/* STEP 4 STYLE: Locatie */}
                 <Card className="flex-1">
                     <CardHeader>
                         <CardTitle>Locatie</CardTitle>

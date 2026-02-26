@@ -4,7 +4,6 @@ import PortraitView from "@/pages/QuickGame/PortraitView";
 import LandscapeView from "@/pages/QuickGame/LandscapeView";
 import { GameSettings } from "@/types/GameSettings";
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { challengeAPI } from "@/services/challengeService";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -43,19 +42,16 @@ export default function ChallengeDartboard() {
   const navigate = useNavigate();
   const orientation = useOrientation();
 
-  // ✅ ALL STATE AT THE TOP (before any conditionals)
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [loading, setLoading] = useState(true);
   const [gameStarted, setGameStarted] = useState(false);
   const [input, setInput] = useState("");
 
-  // Fetch challenge data
   const fetchChallenge = async () => {
     try {
       const data = await challengeAPI.getById(Number(id));
       setChallenge(data.challenge);
       
-      // If match_history exists, game has started
       if (data.challenge.match_history) {
         setGameStarted(true);
       }
@@ -74,52 +70,36 @@ export default function ChallengeDartboard() {
 
   useEffect(() => {
     fetchChallenge();
-    
-    // Poll every 3 seconds for updates
     const interval = setInterval(fetchChallenge, 3000);
     return () => clearInterval(interval);
   }, [id]);
 
-  // ✅ Check if game is completed - navigate BOTH players to endgame
   useEffect(() => {
     if (!challenge || challenge.status !== 'completed') return;
     
-    console.log('🏁 Game completed! Navigating to endgame...');
-    console.log('Completed legs:', challenge.completed_legs);
-    
-    // Convert completed_legs to the right format
-    // In ChallengeDartboard.tsx - useEffect voor completed game
-const formattedLegsHistory = (challenge.completed_legs || []).map((leg: any) => {
-  // leg is an array with 2 elements: [player0_data, player1_data]
-  // We need to merge them into a single chronological array
-  const allThrows = [];
-  const maxThrows = Math.max(
-    leg[0]?.throws?.length || 0, 
-    leg[1]?.throws?.length || 0
-  );
-  
-  for (let i = 0; i < maxThrows; i++) {
-    // Add player 0's throw
-    if (leg[0]?.throws?.[i] !== undefined) {
-      allThrows.push({ 
-        player: 0, 
-        score: leg[0].throws[i] 
-      });
-    }
-    // Add player 1's throw
-    if (leg[1]?.throws?.[i] !== undefined) {
-      allThrows.push({ 
-        player: 1, 
-        score: leg[1].throws[i] 
-      });
-    }
-  }
-  
-  return allThrows;
-});
-
-console.log('✅ Formatted legs for endgame:', formattedLegsHistory);
-    
+    const formattedLegsHistory = (challenge.completed_legs || []).map((leg: any) => {
+      const allThrows = [];
+      const maxThrows = Math.max(
+        leg[0]?.throws?.length || 0, 
+        leg[1]?.throws?.length || 0
+      );
+      
+      for (let i = 0; i < maxThrows; i++) {
+        if (leg[0]?.throws?.[i] !== undefined) {
+          allThrows.push({ 
+            player: 0, 
+            score: leg[0].throws[i] 
+          });
+        }
+        if (leg[1]?.throws?.[i] !== undefined) {
+          allThrows.push({ 
+            player: 1, 
+            score: leg[1].throws[i] 
+          });
+        }
+      }
+      return allThrows;
+    });
     
     navigate('/challenge-endgame', {
       state: {
@@ -143,13 +123,12 @@ console.log('✅ Formatted legs for endgame:', formattedLegsHistory);
     });
   }, [challenge?.status, challenge?.completed_legs]);
 
-  // Handle throw
   const handleThrow = async (score: number) => {
     if (!challenge) return;
 
     try {
       await challengeAPI.throw(challenge.id, score);
-      await fetchChallenge(); // Refresh data
+      await fetchChallenge();
     } catch (error: any) {
       toast({
         title: "Fout",
@@ -159,7 +138,6 @@ console.log('✅ Formatted legs for endgame:', formattedLegsHistory);
     }
   };
 
-  // ✅ ALL CONDITIONALS AFTER ALL HOOKS
   if (loading || !challenge) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -168,7 +146,6 @@ console.log('✅ Formatted legs for endgame:', formattedLegsHistory);
     );
   }
 
-  // Convert challenge to GameSettings format
   const settings: GameSettings = {
     mode: 'classic',
     startScore: String(challenge.start_score),
@@ -177,16 +154,13 @@ console.log('✅ Formatted legs for endgame:', formattedLegsHistory);
     botAverage: null,
   };
 
-  // Determine current player index (0 or 1)
   const currentPlayerIndex = challenge.current_turn === 'challenger' ? 0 : 1;
   
-  // Check if it's this user's turn
   const isMyTurn = (
     (challenge.current_turn === 'challenger' && user?.id === challenge.challenger_id) ||
     (challenge.current_turn === 'opponent' && user?.id === challenge.opponent_id)
   );
 
-  // Starting player selection
   if (!gameStarted) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -197,47 +171,32 @@ console.log('✅ Formatted legs for endgame:', formattedLegsHistory);
     );
   }
 
-  // Current scores from match_history
   const scores = challenge.match_history.map(p => p.score);
   const legsWon = challenge.match_history.map(p => p.legs_won);
 
-  // History from leg_history
-  // History from leg_history - INTERLEAVED
-const history: { player: number; score: number }[] = [];
-const maxThrows = Math.max(
-  challenge.leg_history[0]?.throws?.length || 0,
-  challenge.leg_history[1]?.throws?.length || 0
-);
+  const history: { player: number; score: number }[] = [];
+  const maxThrows = Math.max(
+    challenge.leg_history[0]?.throws?.length || 0,
+    challenge.leg_history[1]?.throws?.length || 0
+  );
 
-for (let i = 0; i < maxThrows; i++) {
-  // Player 0's throw
-  if (challenge.leg_history[0]?.throws?.[i] !== undefined) {
-    history.push({
-      player: 0,
-      score: challenge.leg_history[0].throws[i]
-    });
+  for (let i = 0; i < maxThrows; i++) {
+    if (challenge.leg_history[0]?.throws?.[i] !== undefined) {
+      history.push({
+        player: 0,
+        score: challenge.leg_history[0].throws[i]
+      });
+    }
+    if (challenge.leg_history[1]?.throws?.[i] !== undefined) {
+      history.push({
+        player: 1,
+        score: challenge.leg_history[1].throws[i]
+      });
+    }
   }
-  // Player 1's throw
-  if (challenge.leg_history[1]?.throws?.[i] !== undefined) {
-    history.push({
-      player: 1,
-      score: challenge.leg_history[1].throws[i]
-    });
-  }
-}
 
   return (
     <div className="w-full h-full">
-      {/* Show "Not your turn" overlay if needed */}
-      {!isMyTurn && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
-          <div className="text-center space-y-4">
-            <p className="text-2xl font-bold">Wachten op {settings.players[currentPlayerIndex]}...</p>
-            <p className="text-muted-foreground">Het is niet jouw beurt</p>
-          </div>
-        </div>
-      )}
-
       {orientation === "portrait" ? (
         <PortraitView
           settings={settings}
@@ -252,6 +211,7 @@ for (let i = 0; i < maxThrows; i++) {
           legsWon={legsWon}
           setLegsWon={() => {}}
           onThrow={handleThrow}
+          disabled={!isMyTurn}
         />
       ) : (
         <LandscapeView
@@ -267,6 +227,7 @@ for (let i = 0; i < maxThrows; i++) {
           legsWon={legsWon}
           setLegsWon={() => {}}
           onThrow={handleThrow}
+          disabled={!isMyTurn}
         />
       )}
     </div>

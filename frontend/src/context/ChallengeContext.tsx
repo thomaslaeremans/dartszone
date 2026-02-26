@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { challengeAPI } from '@/services/challengeService';
+import { useAuth } from '@/context/AuthContext';
 
 interface Challenge {
   id: number;
@@ -35,6 +36,7 @@ const ChallengeContext = createContext<ChallengeContextType | undefined>(undefin
 export function ChallengeProvider({ children }: { children: ReactNode }) {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [showNotification, setShowNotification] = useState(false);
+  const { user } = useAuth();
 
   const previousChallengesRef = useRef<Challenge[]>([]);
 
@@ -92,6 +94,9 @@ export function ChallengeProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+
+    if(!user) return;
+
     const init = async () => {
       try {
         const data: ChallengeResponse = await challengeAPI.getAll();

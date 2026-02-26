@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import logo from "@/assets/logo.png";
+import logoWhite from "@/assets/logo-white.png";
 import background from "@/assets/images-optimized/splashscreen.jpg";
 
 import { useForm } from "react-hook-form";
@@ -79,7 +80,10 @@ export default function Register() {
     <div className="min-h-screen flex w-full items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <img src={logo} alt="DartsZone Logo" className="w-32 mb-4" />
+          {/* Light mode logo */}
+          <img src={logo} alt="DartsZone Logo" className="w-32 mb-4 dark:hidden" />
+          {/* Dark mode logo */}
+          <img src={logoWhite} alt="DartsZone Logo" className="w-32 mb-4 hidden dark:block" />
           <CardTitle className="text-2xl">Registreren</CardTitle>
           <CardDescription>Maak een nieuw account aan</CardDescription>
         </CardHeader>

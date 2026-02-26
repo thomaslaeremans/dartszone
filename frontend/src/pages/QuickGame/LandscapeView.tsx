@@ -15,7 +15,8 @@ type LandscapeProps = {
     setHistory: React.Dispatch<React.SetStateAction<{ player: number; score: number }[]>>;
     legsWon: number[];
     setLegsWon: React.Dispatch<React.SetStateAction<number[]>>;
-    onThrow?: (score: number) => void; // ← ADDED for Challenge mode
+    onThrow?: (score: number) => void;
+    disabled?: boolean;
 };
 
 export default function LandscapeView({
@@ -30,7 +31,8 @@ export default function LandscapeView({
     setHistory,
     legsWon,
     setLegsWon,
-    onThrow, // ← ADDED
+    onThrow,
+    disabled = false,
 }: LandscapeProps) {
     const navigate = useNavigate();
 
@@ -42,12 +44,8 @@ export default function LandscapeView({
     const [legsHistory, setLegsHistory] = useState<any[]>([]);
     const [matchHistory, setMatchHistory] = useState<any[]>([]);
 
-    // Check if in Challenge mode
     const isChallengeMode = !!onThrow;
 
-    // -----------------------------
-    // HELPERS
-    // -----------------------------
     function recalcScoresFromHistory(updatedHistory: { player: number; score: number }[]) {
         const start = Number(settings.startScore);
         const newScores = Array(settings.players.length).fill(start) as number[];
@@ -76,9 +74,6 @@ export default function LandscapeView({
         setScores(recalculatedScores);
     }
 
-    // -----------------------------
-    // KEYPAD LOGICA
-    // -----------------------------
     function handleNumber(n: string) {
         setInputError(false);
         if (input.length < 3) {
@@ -92,7 +87,6 @@ export default function LandscapeView({
     }
 
     function handleSubmit() {
-        // EDITING MODE
         if (editing !== null) {
             if (input === "") return;
             const newScore = Number(input);
@@ -104,7 +98,6 @@ export default function LandscapeView({
             return;
         }
 
-        // NORMALE INVOER
         const score = Number(input);
 
         if (
@@ -117,17 +110,14 @@ export default function LandscapeView({
             return;
         }
 
-        // ✅ CHALLENGE MODE - send to API
         if (isChallengeMode) {
             onThrow!(score);
             setInput("");
             return;
         }
 
-        // QUICK GAME MODE - local logic
         const newScore = scores[currentPlayer] - score;
 
-        // BUST RULES
         if (newScore < 0 || newScore === 1) {
             setInput("");
             setCurrentPlayer((currentPlayer + 1) % settings.players.length);
@@ -143,7 +133,6 @@ export default function LandscapeView({
         updatedScores[currentPlayer] = newScore;
         setScores(updatedScores);
 
-        // WIN LEG
         if (newScore === 0) {
             const updatedLegs = [...legsWon];
             updatedLegs[currentPlayer]++;
@@ -155,7 +144,6 @@ export default function LandscapeView({
             const newMatchHistory = [...matchHistory, throwEntry];
             setMatchHistory(newMatchHistory);
 
-            // MATCH WIN?
             if (updatedLegs[currentPlayer] >= legsToWin) {
                 navigate("/endgame", {
                     state: {
@@ -170,7 +158,6 @@ export default function LandscapeView({
                 return;
             }
 
-            // NIEUWE LEG
             setScores([Number(settings.startScore), Number(settings.startScore)]);
             setHistory([]);
             setInput("");
@@ -178,7 +165,6 @@ export default function LandscapeView({
             return;
         }
 
-        // VOLGENDE SPELER
         setCurrentPlayer((currentPlayer + 1) % settings.players.length);
         setInput("");
     }
@@ -191,7 +177,6 @@ export default function LandscapeView({
             return;
         }
 
-        // ✅ CHALLENGE MODE
         if (isChallengeMode) {
             setTimeout(() => {
                 onThrow!(score);
@@ -200,7 +185,6 @@ export default function LandscapeView({
             return;
         }
 
-        // QUICK GAME MODE
         const newScore = scores[currentPlayer] - score;
 
         if (newScore < 0 || newScore === 1) {
@@ -291,19 +275,13 @@ export default function LandscapeView({
         return () => clearTimeout(timer);
     }, [currentPlayer]);
 
-    // -----------------------------
-    // RENDER
-    // -----------------------------
     return (
         <div className="flex flex-row w-full h-full p-4 gap-6">
-            {/* LINKERKOLOM */}
             <div className="flex flex-col w-2/3 justify-between h-[calc(100vh-6rem)] relative">
-                {/* INPUT OVERLAY */}
                 {input && !editing && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg">
                         <div
-                            className={`text-[20rem] font-bold font-mono ${inputError ? "text-red-500" : "text-white"
-                                }`}
+                            className={`text-[20rem] font-bold font-mono ${inputError ? "text-red-500" : "text-white"}`}
                         >
                             {input}
                         </div>
@@ -318,8 +296,7 @@ export default function LandscapeView({
                     {settings.players.map((player, index) => (
                         <div
                             key={index}
-                            className={`rounded-xl shadow p-6 flex flex-col gap-4 w-full ${index === currentPlayer ? "bg-red-600" : "bg-secondary"
-                                }`}
+                            className={`rounded-xl shadow p-6 flex flex-col gap-4 w-full ${index === currentPlayer ? "bg-red-600" : "bg-secondary"}`}
                         >
                             <h2 className="text-2xl font-bold">{player}</h2>
 
@@ -337,7 +314,6 @@ export default function LandscapeView({
                     ))}
                 </div>
 
-                {/* EDIT MODAL */}
                 {editing && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg">
                         <div className="bg-white dark:bg-sidebar p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
@@ -380,29 +356,22 @@ export default function LandscapeView({
                     </div>
                 )}
 
-                {/* SCORE HISTORY */}
                 <div className="h-full p-4 overflow-y-auto no-scrollbar">
                     {Array.from({ length: Math.ceil(history.length / 2) })
                         .map((_, roundIndex) => roundIndex)
                         .reverse()
                         .map((roundIndex) => {
+                            const p1Entry = history[roundIndex * 2];
+                            const p2Entry = history[roundIndex * 2 + 1];
 
-                            // Pak maximaal 2 entries voor deze ronde
-                            const roundEntries = history.slice(roundIndex * 2, roundIndex * 2 + 2);
-
-                            // Zoek entries per speler
-                            const p1Entry = roundEntries.find(e => e.player === 0);
-                            const p2Entry = roundEntries.find(e => e.player === 1);
-
-                            // Scores opnieuw berekenen
                             let p1Score = Number(settings.startScore);
                             let p2Score = Number(settings.startScore);
 
-                            for (let i = 0; i < history.length; i++) {
+                            for (let i = 0; i <= roundIndex * 2 + 1; i++) {
                                 const h = history[i];
+                                if (!h) break;
                                 if (h.player === 0) p1Score -= h.score;
                                 if (h.player === 1) p2Score -= h.score;
-                                if (i >= roundIndex * 2 + 1) break;
                             }
 
                             const darts = (roundIndex + 1) * 3;
@@ -412,12 +381,11 @@ export default function LandscapeView({
                                     key={roundIndex}
                                     className="grid grid-cols-5 gap-2 border-b py-4 text-sm items-center"
                                 >
-                                    {/* PLAYER 1 SCORE */}
                                     <span
                                         className="text-center text-5xl cursor-pointer hover:text-red-600"
                                         onClick={() => {
                                             if (!p1Entry || isChallengeMode) return;
-                                            setEditing({ index: history.indexOf(p1Entry) });
+                                            setEditing({ index: roundIndex * 2 });
                                             setInput("");
                                         }}
                                     >
@@ -428,21 +396,19 @@ export default function LandscapeView({
                                         {p1Score}
                                     </span>
 
-                                    {/* DARTS */}
                                     <span className="text-center font-semibold text-4xl text-gray-300 dark:text-gray-700">
                                         {darts}
                                     </span>
 
-                                    {/* PLAYER 2 SCORE */}
                                     <span
                                         className="text-center text-5xl cursor-pointer hover:text-red-600"
                                         onClick={() => {
                                             if (!p2Entry || isChallengeMode) return;
-                                            setEditing({ index: history.indexOf(p2Entry) });
+                                            setEditing({ index: roundIndex * 2 + 1 });
                                             setInput("");
                                         }}
                                     >
-                                        {p2Entry?.score ?? "-"}
+                                        {p2Entry?.score ?? ""}
                                     </span>
 
                                     <span className="text-center font-semibold text-5xl">
@@ -453,9 +419,8 @@ export default function LandscapeView({
                         })}
                 </div>
 
-                {/* QUICK SCORES */}
                 <div className="flex gap-2">
-                    {[45, 57, 60, 85, 100, 140, 180].map((score) => (
+                    {!disabled && [45, 57, 60, 85, 100, 140, 180].map((score) => (
                         <button
                             key={score}
                             onClick={() => handleQuickScore(score)}
@@ -468,7 +433,16 @@ export default function LandscapeView({
             </div>
 
             {/* RECHTERKOLOM — TOETSENBORD */}
-            <div className="flex flex-col w-1/3 items-center justify-between h-[calc(100vh-6rem)]">
+            <div className="flex flex-col w-1/3 items-center justify-between h-[calc(100vh-6rem)] relative">
+                {disabled && (
+                    <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center rounded-lg">
+                        <div className="text-center">
+                            <p className="text-xl font-bold">Niet jouw beurt</p>
+                            <p className="text-sm text-muted-foreground mt-2">Wachten op tegenstander...</p>
+                        </div>
+                    </div>
+                )}
+
                 <div className="grid grid-cols-3 gap-2 w-full h-full">
                     {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
                         <button
