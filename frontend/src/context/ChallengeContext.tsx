@@ -39,32 +39,37 @@ export function ChallengeProvider({ children }: { children: ReactNode }) {
   const previousChallengesRef = useRef<Challenge[]>([]);
 
   const fetchChallenges = async () => {
-    try {
-      const data: ChallengeResponse = await challengeAPI.getAll();
-      const newChallenges: Challenge[] = data.challenges || [];
+  try {
+    const data: ChallengeResponse = await challengeAPI.getAll();
+    const newChallenges: Challenge[] = data.challenges || [];
 
-      const newPending = newChallenges.filter(c => c.status === 'pending');
-      const oldPending = previousChallengesRef.current.filter(c => c.status === 'pending');
+    const newPending = newChallenges.filter(c => c.status === 'pending');
+    const oldPending = previousChallengesRef.current.filter(c => c.status === 'pending');
 
-      newChallenges.forEach(challenge => {
-        const prev = previousChallengesRef.current.find(c => c.id === challenge.id);
+    newChallenges.forEach(challenge => {
+      const prev = previousChallengesRef.current.find(c => c.id === challenge.id);
 
-        if (prev?.status === 'pending' && challenge.status === 'accepted') {
-          window.location.href = `/challenge/${challenge.id}`;
-        }
-      });
-
-      if (newPending.length > oldPending.length) {
-        setShowNotification(true);
+      if (prev?.status === 'pending' && challenge.status === 'accepted') {
+        window.location.href = `/challenge/${challenge.id}`;
       }
+      
+      // ✅ Close modal if challenge was declined
+      if (prev?.status === 'pending' && challenge.status === 'declined') {
+        setShowNotification(false);
+      }
+    });
 
-      previousChallengesRef.current = newChallenges;
-      setChallenges(newChallenges);
-
-    } catch (error) {
-      console.error('Error fetching challenges:', error);
+    if (newPending.length > oldPending.length) {
+      setShowNotification(true);
     }
-  };
+
+    previousChallengesRef.current = newChallenges;
+    setChallenges(newChallenges);
+
+  } catch (error) {
+    console.error('Error fetching challenges:', error);
+  }
+};
 
   const acceptChallenge = async (id: number) => {
     try {

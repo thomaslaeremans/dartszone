@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { challengeAPI } from "@/services/challengeService";
 import { useToast } from "@/hooks/use-toast";
+import { useChallenges } from "@/context/ChallengeContext";
 
 interface ChallengeModalProps {
   open: boolean;
@@ -18,6 +19,7 @@ interface ChallengeModalProps {
 
 export default function ChallengeModal({ open, onClose, opponent }: ChallengeModalProps) {
   const { toast } = useToast();
+  const { fetchChallenges, setShowNotification } = useChallenges();
   const [startScore, setStartScore] = useState("501");
   const [customStartScore, setCustomStartScore] = useState("");
   const [bestOf, setBestOf] = useState("3");
@@ -53,6 +55,11 @@ export default function ChallengeModal({ open, onClose, opponent }: ChallengeMod
         title: "Uitdaging verstuurd!",
         description: `${opponent.name} heeft je uitdaging ontvangen.`,
       });
+      
+      // ✅ Fetch challenges immediately and open notification modal
+      await fetchChallenges();
+      setShowNotification(true);
+      
       onClose();
     } catch (error: any) {
       toast({

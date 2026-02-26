@@ -258,7 +258,27 @@ class ChallengeController extends Controller
             ? $challenge->challenger->name
             : $challenge->opponent->name;
 
-        // Prepare match data in the same format as Quick Game
+        // ✅ Convert completed_legs to the correct format
+        $formattedLegsHistory = [];
+        foreach ($completedLegs as $leg) {
+            $legThrows = [];
+            $maxThrows = max(count($leg[0]['throws']), count($leg[1]['throws']));
+
+            for ($i = 0; $i < $maxThrows; $i++) {
+                // Add player 0's throw
+                if (isset($leg[0]['throws'][$i])) {
+                    $legThrows[] = ['player' => 0, 'score' => $leg[0]['throws'][$i]];
+                }
+                // Add player 1's throw
+                if (isset($leg[1]['throws'][$i])) {
+                    $legThrows[] = ['player' => 1, 'score' => $leg[1]['throws'][$i]];
+                }
+            }
+
+            $formattedLegsHistory[] = $legThrows;
+        }
+
+        // Prepare match data
         $matchData = [
             'settings' => [
                 'mode' => 'classic',
@@ -269,8 +289,8 @@ class ChallengeController extends Controller
             ],
             'winner' => $winner,
             'legsWon' => [$matchHistory[0]['legs_won'], $matchHistory[1]['legs_won']],
-            'matchHistory' => $completedLegs,
-            'legsHistory' => $completedLegs,
+            'matchHistory' => $formattedLegsHistory, // ✅ Use formatted
+            'legsHistory' => $formattedLegsHistory,  // ✅ Use formatted
             'stats' => [
                 'averages' => [$stats[0]['average'], $stats[1]['average']],
                 'first9' => [0, 0],

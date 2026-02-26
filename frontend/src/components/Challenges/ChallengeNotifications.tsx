@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Trophy, X, Check, Clock } from "lucide-react";
+import { Trophy, X, Check, Clock, Loader2 } from "lucide-react";
 import { useChallenges } from "@/context/ChallengeContext";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -21,21 +21,24 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
   const navigate = useNavigate();
   const [timers, setTimers] = useState<Record<number, number>>({});
 
-  // ✅ Filter: alleen challenges waar JIJ de opponent bent
-  const pendingChallenges = challenges.filter(c => 
+  // ✅ Split challenges: received vs sent
+  const receivedChallenges = challenges.filter(c =>
     c.status === 'pending' && c.opponent_id === user?.id
+  );
+
+  const sentChallenges = challenges.filter(c =>
+    c.status === 'pending' && c.challenger_id === user?.id
   );
 
   // Initialize timers for new challenges
   useEffect(() => {
     const newTimers: Record<number, number> = {};
-    
-    pendingChallenges.forEach(challenge => {
+
+    receivedChallenges.forEach(challenge => {
       if (!(challenge.id in timers)) {
-        // Calculate remaining time based on created_at
         const createdAt = new Date(challenge.created_at).getTime();
         const now = Date.now();
-        const elapsed = (now - createdAt) / 1000; // seconds
+        const elapsed = (now - createdAt) / 1000;
         const remaining = Math.max(0, 30 - elapsed);
         newTimers[challenge.id] = Math.floor(remaining);
       }
@@ -44,7 +47,7 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
     if (Object.keys(newTimers).length > 0) {
       setTimers(prev => ({ ...prev, ...newTimers }));
     }
-  }, [pendingChallenges.length]);
+  }, [receivedChallenges.length]);
 
   // Countdown timer
   useEffect(() => {
@@ -61,7 +64,6 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
             updated[numId]--;
             hasChanges = true;
           } else if (updated[numId] === 0) {
-            // Time's up - auto decline
             handleAutoDecline(numId);
             delete updated[numId];
             hasChanges = true;
@@ -83,10 +85,9 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
         description: "De uitdaging is automatisch geweigerd na 30 seconden.",
         variant: "destructive",
       });
-      
-      // Close modal if no more challenges
-      const remaining = pendingChallenges.filter(c => c.id !== id);
-      if (remaining.length === 0) {
+
+      const remaining = receivedChallenges.filter(c => c.id !== id);
+      if (remaining.length === 0 && sentChallenges.length === 0) {
         onClose();
       }
     } catch (error) {
@@ -118,10 +119,9 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
       toast({
         title: "Uitdaging geweigerd",
       });
-      
-      // Close modal if no more challenges
-      const remaining = pendingChallenges.filter(c => c.id !== id);
-      if (remaining.length === 0) {
+
+      const remaining = receivedChallenges.filter(c => c.id !== id);
+      if (remaining.length === 0 && sentChallenges.length === 0) {
         onClose();
       }
     } catch (error: any) {
@@ -133,39 +133,109 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
     }
   };
 
+  const totalChallenges = receivedChallenges.length + sentChallenges.length;
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Trophy className="w-5 h-5" />
-            Uitdagingen ({pendingChallenges.length})
+            Uitdagingen ({totalChallenges})
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3 max-h-[400px] overflow-y-auto">
-          {pendingChallenges.length === 0 ? (
+          {totalChallenges === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Trophy className="w-12 h-12 mx-auto mb-2 opacity-50" />
               <p>Geen nieuwe uitdagingen</p>
             </div>
           ) : (
-            pendingChallenges.map((challenge) => {
-              const timeLeft = timers[challenge.id] || 0;
-              const progress = (timeLeft / 30) * 100;
-              
-              return (
-                <div key={challenge.id} className="space-y-3">
-                  <div className="p-4 border rounded-lg space-y-3">
+            <>
+              {/* RECEIVED CHALLENGES */}
+              {receivedChallenges.map((challenge) => {
+                const timeLeft = timers[challenge.id] || 0;
+                const progress = (timeLeft / 30) * 100;
+
+                return (
+                  <div key={challenge.id} className="space-y-3">
+                    <div className="p-4 border rounded-lg space-y-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar>
+                          <AvatarImage src={`http://localhost:8000/storage/${challenge.challenger.avatar}`} />
+                          <AvatarFallback>{challenge.challenger.name.charAt(0).toUpperCase()}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1">
+                          <p className="font-medium">{challenge.challenger.name}</p>
+                          <p className="text-sm text-muted-foreground">
+                            daagt je uit voor een game!
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2 text-sm text-muted-foreground">
+                        <span>Startscore: {challenge.start_score}</span>
+                        <span>•</span>
+                        <span>Best of {challenge.best_of}</span>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-1 text-muted-foreground">
+                            <Clock className="w-3 h-3" />
+                            Verloopt over
+                          </span>
+                          <span className={`font-mono font-bold ${timeLeft <= 10 ? 'text-destructive' : 'text-foreground'}`}>
+                            {timeLeft}s
+                          </span>
+                        </div>
+                        <Progress
+                          value={progress}
+                          className={`h-2 ${timeLeft <= 10 ? '[&>div]:bg-destructive' : ''}`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        className="flex-1 bg-green-600 hover:bg-green-700"
+                        onClick={() => handleAccept(challenge.id)}
+                      >
+                        <Check className="w-4 h-4 mr-2" />
+                        Accepteren
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() => handleDecline(challenge.id)}
+                      >
+                        <X className="w-4 h-4 mr-2" />
+                        Weigeren
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* SENT CHALLENGES - Waiting for response */}
+              {sentChallenges.map((challenge) => {
+                const createdAt = new Date(challenge.created_at).getTime();
+                const now = Date.now();
+                const elapsed = Math.floor((now - createdAt) / 1000);
+                const timeLeft = Math.max(0, 30 - elapsed);
+                const progress = (timeLeft / 30) * 100;
+
+                return (
+                  <div key={challenge.id} className="p-4 border rounded-lg space-y-3 bg-blue-50 dark:bg-blue-950/20">
                     <div className="flex items-center gap-3">
-                      <Avatar>
-                        <AvatarImage src={`http://localhost:8000/storage/${challenge.challenger.avatar}`} />
-                        <AvatarFallback>{challenge.challenger.name.charAt(0).toUpperCase()}</AvatarFallback>
-                      </Avatar>
+                      <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
                       <div className="flex-1">
-                        <p className="font-medium">{challenge.challenger.name}</p>
+                        <p className="font-medium">Wachten op {challenge.challenger.name === user?.name ? 'opponent' : challenge.challenger.name}...</p>
                         <p className="text-sm text-muted-foreground">
-                          daagt je uit voor een game!
+                          Uitdaging verstuurd
                         </p>
                       </div>
                     </div>
@@ -176,7 +246,7 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
                       <span>Best of {challenge.best_of}</span>
                     </div>
 
-                    {/* Timer */}
+                    {/* ✅ ADD PROGRESS BAR */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-sm">
                         <span className="flex items-center gap-1 text-muted-foreground">
@@ -187,35 +257,16 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
                           {timeLeft}s
                         </span>
                       </div>
-                      <Progress 
-                        value={progress} 
-                        className={`h-2 ${timeLeft <= 10 ? '[&>div]:bg-destructive' : ''}`}
+                      <Progress
+                        value={progress}
+                        className={`h-2 ${timeLeft <= 10 ? '[&>div]:bg-destructive' : '[&>div]:bg-blue-500'}`}
                       />
                     </div>
                   </div>
-                  
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      className="flex-1 bg-green-600 hover:bg-green-700"
-                      onClick={() => handleAccept(challenge.id)}
-                    >
-                      <Check className="w-4 h-4 mr-2" />
-                      Accepteren
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => handleDecline(challenge.id)}
-                    >
-                      <X className="w-4 h-4 mr-2" />
-                      Weigeren
-                    </Button>
-                  </div>
-                </div>
-              );
-            })
+
+                );
+              })}
+            </>
           )}
         </div>
       </DialogContent>

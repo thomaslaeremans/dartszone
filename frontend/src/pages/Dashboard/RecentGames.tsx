@@ -51,7 +51,7 @@ export default function RecentGames() {
                         <TableHead>Spelers</TableHead>
                         <TableHead>Winnaar</TableHead>
                         <TableHead>Score</TableHead>
-                        <TableHead>Best of</TableHead>
+                        <TableHead>Gemiddelde</TableHead>
                         <TableHead></TableHead>
                     </TableRow>
                 </TableHeader>
@@ -62,7 +62,7 @@ export default function RecentGames() {
                                 {new Date(match.created_at).toLocaleDateString('nl-NL')}
                             </TableCell>
                             <TableCell>
-                                {match.settings.players.join(' vs ')}
+                                {match.settings.players.join(' - ')}
                             </TableCell>
                             <TableCell>
                                 {match.user_won ? (
@@ -75,7 +75,17 @@ export default function RecentGames() {
                                 {match.legs_won[0]} - {match.legs_won[1]}
                             </TableCell>
                             <TableCell>
-                                {match.settings.bestOf}
+                                {(() => {
+                                    const userPlayer = match.players?.find((p: any) => p.user_id === user?.id);
+                                    const avg = userPlayer?.average;
+                                    if (!avg) return '-';
+
+                                    // Converteer naar number als het een string is
+                                    const avgNum = typeof avg === 'string' ? parseFloat(avg) : avg;
+                                    const color = avgNum >= 60 ? 'text-green-600' : avgNum >= 45 ? 'text-yellow-600' : 'text-red-600';
+
+                                    return <Badge className="bg-yellow-100 text-yellow-700 border border-yellow-700 dark:bg-yellow-950 dark:text-yellow-500">{avgNum.toFixed(2)}</Badge>;
+                                })()}
                             </TableCell>
                             <TableCell className='flex justify-end'>
                                 <Button
