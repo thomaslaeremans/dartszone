@@ -135,7 +135,7 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
               {participants.map((participant) => (
                 <div
                   key={participant.id}
-                  className="flex justify-between items-center p-3 rounded-lg border"
+                  className="flex justify-between items-center p-3 rounded-lg border bg-background"
                 >
                   <div className="flex flex-row justify-between items-center w-full mr-2">
                     <p className="font-medium">

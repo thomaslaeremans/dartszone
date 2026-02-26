@@ -64,7 +64,7 @@ export default function MatchDetail() {
                     Terug
                 </Button>
                 <div className="flex gap-2">
-                    <p className="py-2 px-4 bg-yellow-200 text-sm rounded border border-yellow-600 text-yellow-700">
+                    <p className="py-2 px-4 bg-yellow-200 text-sm rounded border border-yellow-600 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-400">
                         🏆 {match.winner}
                     </p>
                     <p className="py-2 px-4 text-sm border rounded font-bold">
@@ -140,7 +140,7 @@ export default function MatchDetail() {
                             {/* Titel + winnaar */}
                             <div className="flex justify-between items-center">
                                 <p className="font-bold text-lg">Leg {legIndex + 1}</p>
-                                <p className="text-sm bg-green-100 text-green-700 px-3 py-1 rounded">
+                                <p className="text-sm bg-green-100 text-green-700 px-3 py-1 rounded dark:bg-green-950 dark:text-green-400">
                                     Gewonnen door: <strong>{winner}</strong>
                                 </p>
                             </div>
