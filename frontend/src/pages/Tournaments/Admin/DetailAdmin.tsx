@@ -8,7 +8,7 @@ import TournamentPlayers from './TournamentPlayers';
 import TournamentGroups from './TournamentGroups';
 import TournamentMatches from './TournamentMatches';
 import { Separator } from '@/components/ui/separator';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { tournamentAPI } from '@/services/tournamentService';
 import { useToast } from '@/hooks/use-toast';
 import TournamentKnockout from './TournamentKnockout';
@@ -22,19 +22,15 @@ interface TournamentDetailAdminProps {
 export default function TournamentDetailAdmin({ tournament, onUpdate }: TournamentDetailAdminProps) {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("info");
   const [isStarting, setIsStarting] = useState(false);
 
-  // ✅ Set default tab based on tournament status
-  useEffect(() => {
-    if (tournament.status === 'in_progress' || tournament.status === 'completed') {
-      if (tournament.has_group_stage) {
-        setActiveTab("matches");
-      } else {
-        setActiveTab("knockout");
-      }
-    }
-  }, [tournament.status, tournament.has_group_stage]);
+  const getDefaultTab = () => {
+    if (tournament.status === 'upcoming') return "info";
+    if (tournament.has_group_stage) return "matches";
+    return "knockout";
+  };
+
+  const [activeTab, setActiveTab] = useState(getDefaultTab);
 
   const handleStartGroupStage = async () => {
     setIsStarting(true);

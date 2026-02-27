@@ -34,16 +34,16 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
   const { user } = useAuth();
   const { toast } = useToast();
 
-  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [participants, setParticipants] = useState<Participant[]>(tournament.participants || []);
   const [isRemoving, setIsRemoving] = useState<number | null>(null);
 
-  // Modal state
   const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState("");
 
+  // Sync with parent data when tournament refreshes
   useEffect(() => {
     setParticipants(tournament.participants || []);
-  }, []);
+  }, [tournament.participants]);
 
   const spotsLeft = tournament.max_players - participants.length;
 
@@ -79,7 +79,7 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
     try {
       const response = await tournamentAPI.addParticipant(tournament.id, {
         name: newName,
-        user_id: null, // guest
+        user_id: null,
       });
 
       const created = response.participant;
@@ -118,10 +118,10 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
 
       <Card className="w-full">
         <CardHeader>
-            <div>
-          <Badge variant={spotsLeft > 0 ? "default" : "secondary"}>
-            {participants.length} / {tournament.max_players}
-          </Badge>
+          <div>
+            <Badge variant={spotsLeft > 0 ? "default" : "secondary"}>
+              {participants.length} / {tournament.max_players}
+            </Badge>
           </div>
         </CardHeader>
 
@@ -177,6 +177,7 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
               placeholder="Naam van deelnemer"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleAddParticipant()}
             />
           </div>
 

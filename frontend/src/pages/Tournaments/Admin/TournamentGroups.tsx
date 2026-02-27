@@ -31,12 +31,18 @@ interface TournamentGroupsProps {
   tournament: {
     id: number;
     max_players: number;
+    has_consolation_knockout?: boolean;
     participants: Participant[];
     groups?: {
       id: number;
       name: string;
       legs?: number;
       start_score?: number;
+      qualifiers_per_group?: number;
+      knockout_legs?: number;
+      knockout_final_legs?: number;
+      consolation_legs?: number;
+      consolation_final_legs?: number;
       group_participants: {
         participant: Participant;
       }[];
@@ -55,9 +61,21 @@ export default function TournamentGroups({
 
   const [groups, setGroups] = useState<Group[]>([]);
   const [unassigned, setUnassigned] = useState<Participant[]>([]);
-  const [groupSettings, setGroupSettings] = useState({ legs: 1, startScore: 501 });
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+
+  const [groupSettings, setGroupSettings] = useState({
+    legs: 1,
+    startScore: 501,
+    qualifiersPerGroup: 2,
+  });
+
+  const [knockoutSettings, setKnockoutSettings] = useState({
+    knockoutLegs: 3,
+    knockoutFinalLegs: 5,
+    consolationLegs: 3,
+    consolationFinalLegs: 3,
+  });
 
   useEffect(() => {
     if (tournament.groups && tournament.groups.length > 0) {
@@ -72,10 +90,19 @@ export default function TournamentGroups({
       );
       setGroups(savedGroups);
       setUnassigned(unassignedParticipants);
-      if (tournament.groups[0]) {
+
+      const g0 = tournament.groups[0];
+      if (g0) {
         setGroupSettings({
-          legs: tournament.groups[0].legs || 1,
-          startScore: tournament.groups[0].start_score || 501,
+          legs: g0.legs || 1,
+          startScore: g0.start_score || 501,
+          qualifiersPerGroup: g0.qualifiers_per_group || 2,
+        });
+        setKnockoutSettings({
+          knockoutLegs: g0.knockout_legs || 3,
+          knockoutFinalLegs: g0.knockout_final_legs || 5,
+          consolationLegs: g0.consolation_legs || 3,
+          consolationFinalLegs: g0.consolation_final_legs || 3,
         });
       }
     } else {
@@ -90,9 +117,6 @@ export default function TournamentGroups({
   const totalParticipants = tournament.participants?.length || 0;
   const spotsPerGroup = groups.length > 0 ? Math.ceil(totalParticipants / groups.length) : 0;
 
-  // Returns participants available for a specific slot:
-  // - not assigned to any OTHER group
-  // - not assigned to another slot in THIS group (except the current slot's own participant)
   const getAvailableParticipants = (currentGroupId: string, currentParticipantId?: number): Participant[] => {
     const assignedElsewhere = groups
       .filter((g) => g.id !== currentGroupId)
@@ -109,14 +133,11 @@ export default function TournamentGroups({
 
   const assignToGroup = (participantId: string, groupId: string, slotIndex: number) => {
     if (participantId === "__empty__") return;
-
-    const allParticipants = tournament.participants;
-    const participant = allParticipants.find((p) => p.id === Number(participantId));
+    const participant = tournament.participants.find((p) => p.id === Number(participantId));
     if (!participant) return;
 
     setGroups((prev) =>
       prev.map((g) => {
-        // Remove participant from all groups
         const without = g.participants.filter((p) => p.id !== participant.id);
         if (g.id === groupId) {
           return { ...g, participants: [...without, participant] };
@@ -172,7 +193,13 @@ export default function TournamentGroups({
 
   const handleSave = async () => {
     try {
-      await tournamentAPI.saveGroups(tournament.id, { groups, settings: groupSettings });
+      await tournamentAPI.saveGroups(tournament.id, {
+        groups,
+        settings: {
+          ...groupSettings,
+          ...knockoutSettings,
+        },
+      });
       toast({ title: "Groepen opgeslagen!", description: "De groepsindeling is opgeslagen." });
       if (onUpdate) onUpdate();
     } catch (error: any) {
@@ -183,6 +210,25 @@ export default function TournamentGroups({
       });
     }
   };
+
+  const legsOptions = [
+    { value: "1", label: "Best of 1" },
+    { value: "3", label: "Best of 3" },
+    { value: "5", label: "Best of 5" },
+    { value: "7", label: "Best of 7" },
+    { value: "9", label: "Best of 9" },
+    { value: "11", label: "Best of 11" },
+  ];
+
+  // Max qualifiers = smallest group size
+  const minGroupSize = groups.length > 0
+    ? Math.min(...groups.map((g) => g.participants.length || spotsPerGroup))
+    : spotsPerGroup;
+
+  const qualifierOptions = Array.from(
+    { length: Math.max(1, minGroupSize) },
+    (_, i) => i + 1
+  );
 
   return (
     <div className="pt-4 space-y-6">
@@ -209,45 +255,35 @@ export default function TournamentGroups({
         )}
       </div>
 
-      {/* Game instellingen */}
+      {/* Groepsfase instellingen */}
       {isOwner && (
         <Card className="border border-border">
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Game instellingen</CardTitle>
+            <CardTitle className="text-base">Groepsfase instellingen</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <Label htmlFor="legs">Best of (Legs)</Label>
+                <Label>Best of (Legs)</Label>
                 <Select
                   value={String(groupSettings.legs)}
-                  onValueChange={(value) =>
-                    setGroupSettings({ ...groupSettings, legs: Number(value) })
-                  }
+                  onValueChange={(v) => setGroupSettings({ ...groupSettings, legs: Number(v) })}
                 >
-                  <SelectTrigger id="legs" className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1">Best of 1</SelectItem>
-                    <SelectItem value="3">Best of 3</SelectItem>
-                    <SelectItem value="5">Best of 5</SelectItem>
-                    <SelectItem value="7">Best of 7</SelectItem>
-                    <SelectItem value="9">Best of 9</SelectItem>
+                    {legsOptions.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label htmlFor="startScore">Startscore</Label>
+                <Label>Startscore</Label>
                 <Select
                   value={String(groupSettings.startScore)}
-                  onValueChange={(value) =>
-                    setGroupSettings({ ...groupSettings, startScore: Number(value) })
-                  }
+                  onValueChange={(v) => setGroupSettings({ ...groupSettings, startScore: Number(v) })}
                 >
-                  <SelectTrigger id="startScore" className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="170">170</SelectItem>
                     <SelectItem value="301">301</SelectItem>
@@ -256,7 +292,95 @@ export default function TournamentGroups({
                   </SelectContent>
                 </Select>
               </div>
+              <div>
+                <Label>Doorstromers per groep</Label>
+                <Select
+                  value={String(groupSettings.qualifiersPerGroup)}
+                  onValueChange={(v) => setGroupSettings({ ...groupSettings, qualifiersPerGroup: Number(v) })}
+                >
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {qualifierOptions.map((n) => (
+                      <SelectItem key={n} value={String(n)}>Top {n}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Knockout instellingen */}
+      {isOwner && (
+        <Card className="border border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Knockout instellingen</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Knockout — Best of (Legs)</Label>
+                <Select
+                  value={String(knockoutSettings.knockoutLegs)}
+                  onValueChange={(v) => setKnockoutSettings({ ...knockoutSettings, knockoutLegs: Number(v) })}
+                >
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {legsOptions.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Knockout Finale — Best of (Legs)</Label>
+                <Select
+                  value={String(knockoutSettings.knockoutFinalLegs)}
+                  onValueChange={(v) => setKnockoutSettings({ ...knockoutSettings, knockoutFinalLegs: Number(v) })}
+                >
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {legsOptions.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {tournament.has_consolation_knockout && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t">
+                <div>
+                  <Label>Troost Knockout — Best of (Legs)</Label>
+                  <Select
+                    value={String(knockoutSettings.consolationLegs)}
+                    onValueChange={(v) => setKnockoutSettings({ ...knockoutSettings, consolationLegs: Number(v) })}
+                  >
+                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {legsOptions.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Troost Finale — Best of (Legs)</Label>
+                  <Select
+                    value={String(knockoutSettings.consolationFinalLegs)}
+                    onValueChange={(v) => setKnockoutSettings({ ...knockoutSettings, consolationFinalLegs: Number(v) })}
+                  >
+                    <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {legsOptions.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -338,10 +462,7 @@ export default function TournamentGroups({
                         <SelectTrigger className="w-full">
                           <SelectValue>
                             {participant ? (
-                              <span>
-                                {participant.name}
-                                {participant.user_id ? " (DartsZone)" : ""}
-                              </span>
+                              <span>{participant.name}{participant.user_id ? " (DartsZone)" : ""}</span>
                             ) : (
                               <span className="text-muted-foreground">— Kies speler —</span>
                             )}
@@ -351,8 +472,7 @@ export default function TournamentGroups({
                           <SelectItem value="__empty__">— Leeg —</SelectItem>
                           {available.map((p) => (
                             <SelectItem key={p.id} value={String(p.id)}>
-                              {p.name}
-                              {p.user_id ? " (DartsZone)" : ""}
+                              {p.name}{p.user_id ? " (DartsZone)" : ""}
                             </SelectItem>
                           ))}
                         </SelectContent>

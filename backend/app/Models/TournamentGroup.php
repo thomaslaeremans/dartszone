@@ -14,6 +14,11 @@ class TournamentGroup extends Model
         'legs',
         'start_score',
         'block_id',
+        'qualifiers_per_group',
+        'knockout_legs',
+        'knockout_final_legs',
+        'consolation_legs',
+        'consolation_final_legs',
     ];
 
     public function tournament(): BelongsTo
