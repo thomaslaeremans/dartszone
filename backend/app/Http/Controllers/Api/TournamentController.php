@@ -286,6 +286,31 @@ class TournamentController extends Controller
                 $validated['start_score']
             );
 
+            // Pre-generate consolation bracket structure based on number of real first-round losers.
+            // This must happen here so we know the bracket shape (including byes) before any match is played.
+            if ($tournament->has_consolation_knockout) {
+                $firstRoundNumber = KnockoutMatch::where('tournament_id', $tournament->id)
+                    ->where('bracket_type', 'main')
+                    ->max('round');
+
+                $loserCount = KnockoutMatch::where('tournament_id', $tournament->id)
+                    ->where('bracket_type', 'main')
+                    ->where('round', $firstRoundNumber)
+                    ->whereNotNull('player1_id')
+                    ->whereNotNull('player2_id')
+                    ->count();
+
+                if ($loserCount >= 2) {
+                    $this->generateConsolationBracketStructure(
+                        $tournament->id,
+                        $loserCount,
+                        $validated['consolation_legs'] ?? 3,
+                        $validated['consolation_final_legs'] ?? 3,
+                        $validated['start_score']
+                    );
+                }
+            }
+
             DB::commit();
 
             $tournament = Tournament::with([
@@ -676,111 +701,161 @@ class TournamentController extends Controller
      * Main positions 0&1 → consolation first-round matches at positions 0 and 1
      * (which then feed into consolation second round position 0).
      */
+    /**
+     * Pre-generate the consolation bracket structure (empty matches + bye advances).
+     * Treats consolation exactly like a fresh tournament bracket:
+     * losers get seed indices 0..n-1, placed via getBracketOrder.
+     * Byes advance to next-round empty match slots.
+     * Players are filled in later by addLoserToConsolation as main matches complete.
+     */
+    private function generateConsolationBracketStructure(
+        int $tournamentId,
+        int $loserCount,
+        int $consolationLegs,
+        int $consolationFinalLegs,
+        int $startScore
+    ): void {
+        if ($loserCount < 2) return;
+
+        $totalRounds = (int) ceil(log($loserCount, 2));
+        $bracketSize = (int) pow(2, $totalRounds);
+        $order       = $this->getBracketOrder($bracketSize);
+
+        // Mark which bracket slots are "real" (will have a loser) vs bye
+        $realSlots = array_fill(0, $bracketSize, false);
+        for ($i = 0; $i < $loserCount; $i++) {
+            $realSlots[$order[$i]] = true;
+        }
+
+        for ($i = 0; $i < $bracketSize; $i += 2) {
+            $slot1Real = $realSlots[$i];
+            $slot2Real = $realSlots[$i + 1];
+            $position  = $i / 2;
+
+            if (!$slot1Real && !$slot2Real) continue; // double bye, skip
+
+            if (!$slot1Real || !$slot2Real) {
+                // Single bye: pre-create the next-round match so the real loser can be placed there
+                if ($totalRounds <= 1) continue;
+
+                $nextRound    = $totalRounds - 1;
+                $nextPosition = (int) floor($position / 2);
+                $nextLegs     = $nextRound === 1 ? $consolationFinalLegs : $consolationLegs;
+
+                KnockoutMatch::firstOrCreate(
+                    [
+                        'tournament_id' => $tournamentId,
+                        'bracket_type' => 'consolation',
+                        'round' => $nextRound,
+                        'position' => $nextPosition
+                    ],
+                    ['legs' => $nextLegs, 'start_score' => $startScore, 'status' => 'scheduled']
+                );
+                continue;
+            }
+
+            // Both real: create a first-round consolation match (empty, filled later)
+            $roundLegs = $totalRounds === 1 ? $consolationFinalLegs : $consolationLegs;
+            KnockoutMatch::firstOrCreate(
+                [
+                    'tournament_id' => $tournamentId,
+                    'bracket_type' => 'consolation',
+                    'round' => $totalRounds,
+                    'position' => $position
+                ],
+                ['legs' => $roundLegs, 'start_score' => $startScore, 'status' => 'scheduled']
+            );
+        }
+    }
+
+    /**
+     * Place a loser from the main bracket first round into the consolation bracket.
+     *
+     * The consolation bracket structure is pre-generated. We derive each loser's
+     * consolation seed index from their arrival order (sorted by main match position),
+     * then use getBracketOrder to find their consolation bracket slot.
+     */
     private function addLoserToConsolation(
         KnockoutMatch $mainMatch,
         int $loserId,
         int $consolationLegs,
         int $consolationFinalLegs,
         int $startScore
-    ) {
+    ): void {
         $tournamentId = $mainMatch->tournament_id;
-        $position     = $mainMatch->position;
 
-        // Total first-round main matches determines consolation bracket size
-        $totalFirstRoundMatches = KnockoutMatch::where('tournament_id', $tournamentId)
+        // All real first-round main matches, sorted by position — this gives seed order
+        $firstRoundMainMatches = KnockoutMatch::where('tournament_id', $tournamentId)
             ->where('bracket_type', 'main')
             ->where('round', $mainMatch->round)
-            ->count();
+            ->whereNotNull('player1_id')
+            ->whereNotNull('player2_id')
+            ->orderBy('position')
+            ->pluck('position')
+            ->toArray();
 
-        $n            = $totalFirstRoundMatches; // number of losers
-        $totalRounds  = (int) ceil(log(max($n, 2), 2));
+        $loserCount = count($firstRoundMainMatches);
+        if ($loserCount < 2) return;
 
-        // If only 2 losers → direct consolation final (round 1)
-        if ($totalRounds === 1) {
-            $this->placeInConsolationMatch(
-                $tournamentId,
-                1,
-                0,
-                $position,
-                $loserId,
-                $consolationFinalLegs,
-                $startScore
-            );
+        // Seed index = position of this match in the sorted list
+        $seedIndex = array_search($mainMatch->position, $firstRoundMainMatches);
+        if ($seedIndex === false) return;
+
+        $totalRounds = (int) ceil(log($loserCount, 2));
+        $bracketSize = (int) pow(2, $totalRounds);
+        $order       = $this->getBracketOrder($bracketSize);
+
+        // Which bracket slot does this loser occupy?
+        $bracketSlot = $order[$seedIndex];
+
+        // Is the pair slot also real?
+        $realSlots = array_fill(0, $bracketSize, false);
+        for ($i = 0; $i < $loserCount; $i++) {
+            $realSlots[$order[$i]] = true;
+        }
+
+        // Pair slot = the other slot in the same match pair
+        $pairSlot     = ($bracketSlot % 2 === 0) ? $bracketSlot + 1 : $bracketSlot - 1;
+        $matchPosition = (int) floor(min($bracketSlot, $pairSlot) / 2);
+
+        if (!$realSlots[$pairSlot]) {
+            // Bye: this loser advances directly to the next-round match
+            if ($totalRounds <= 1) return;
+
+            $nextRound    = $totalRounds - 1;
+            $nextPosition = (int) floor($matchPosition / 2);
+
+            $nextMatch = KnockoutMatch::where('tournament_id', $tournamentId)
+                ->where('bracket_type', 'consolation')
+                ->where('round', $nextRound)
+                ->where('position', $nextPosition)
+                ->first();
+
+            if ($nextMatch) {
+                // matchPosition even → player1 slot of next match, odd → player2
+                if ($matchPosition % 2 === 0) {
+                    $nextMatch->update(['player1_id' => $loserId]);
+                } else {
+                    $nextMatch->update(['player2_id' => $loserId]);
+                }
+            }
             return;
         }
 
-        // Place loser in consolation first round at same position as main match
-        $consolationRound = $totalRounds;
-        $this->placeInConsolationMatch(
-            $tournamentId,
-            $consolationRound,
-            $position,
-            $position,
-            $loserId,
-            $consolationLegs,
-            $startScore
-        );
-
-        // Ensure next round match exists if both slots are filled
+        // Real match: find the first-round consolation match and fill the correct slot
         $consolMatch = KnockoutMatch::where('tournament_id', $tournamentId)
             ->where('bracket_type', 'consolation')
-            ->where('round', $consolationRound)
-            ->where('position', $position)
-            ->first();
-
-        if ($consolMatch && $consolMatch->player1_id && $consolMatch->player2_id) {
-            $nextRound    = $consolationRound - 1;
-            $nextPosition = (int) floor($position / 2);
-            $nextLegs     = $nextRound === 1 ? $consolationFinalLegs : $consolationLegs;
-
-            KnockoutMatch::firstOrCreate(
-                [
-                    'tournament_id' => $tournamentId,
-                    'bracket_type'  => 'consolation',
-                    'round'         => $nextRound,
-                    'position'      => $nextPosition,
-                ],
-                [
-                    'legs'        => $nextLegs,
-                    'start_score' => $startScore,
-                    'status'      => 'scheduled',
-                ]
-            );
-        }
-    }
-
-    private function placeInConsolationMatch(
-        int $tournamentId,
-        int $round,
-        int $matchPosition,
-        int $bracketPosition,
-        int $playerId,
-        int $legs,
-        int $startScore
-    ) {
-        $match = KnockoutMatch::where('tournament_id', $tournamentId)
-            ->where('bracket_type', 'consolation')
-            ->where('round', $round)
+            ->where('round', $totalRounds)
             ->where('position', $matchPosition)
             ->first();
 
-        if (!$match) {
-            $match = KnockoutMatch::create([
-                'tournament_id' => $tournamentId,
-                'bracket_type'  => 'consolation',
-                'round'         => $round,
-                'position'      => $matchPosition,
-                'legs'          => $legs,
-                'start_score'   => $startScore,
-                'status'        => 'scheduled',
-            ]);
-        }
+        if (!$consolMatch) return;
 
-        // Even bracketPosition → player1, odd → player2
-        if ($bracketPosition % 2 === 0) {
-            $match->update(['player1_id' => $playerId]);
+        // bracketSlot even within its pair → player1, odd → player2
+        if ($bracketSlot % 2 === 0) {
+            $consolMatch->update(['player1_id' => $loserId]);
         } else {
-            $match->update(['player2_id' => $playerId]);
+            $consolMatch->update(['player2_id' => $loserId]);
         }
     }
 
