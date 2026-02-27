@@ -110,7 +110,7 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
   const isKnockoutWide = activeTab === 'knockout' || activeTab === 'consolation';
 
   return (
-    <div className={`p-6 space-y-6 mx-auto ${isKnockoutWide ? 'max-w-full' : 'max-w-6xl'}`}>
+    <div className={`p-6 space-y-6 mx-auto max-w-6xl`}>
       <div className="flex justify-between items-center">
         <Button variant="ghost" onClick={() => navigate('/tournaments')}>
           <ArrowLeft className="mr-2 h-4 w-4" />

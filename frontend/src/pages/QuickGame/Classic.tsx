@@ -67,7 +67,7 @@ export default function Classic() {
     };
 
     return (
-        <div className="max-w-xl mx-auto p-6">
+        <div className="max-w-6xl mx-auto p-6">
             <div className="flex justify-between items-center mb-6">
                 <Button variant="ghost" onClick={() => navigate('/quick-game')}>
                     <ArrowLeft className="mr-2 h-4 w-4" />

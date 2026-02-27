@@ -49,7 +49,7 @@ export default function VisitorKnockout({ tournament, bracketType }: VisitorKnoc
   if (matches.length === 0) {
     return (
       <div className="pt-4">
-        <Card className="border-dashed">
+        <Card className="border-dashed bg-background">
           <CardContent className="pt-6 text-center">
             <Trophy className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-lg font-semibold mb-2">

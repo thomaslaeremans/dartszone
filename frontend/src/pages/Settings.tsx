@@ -1,6 +1,6 @@
 export default function Settings() {
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-6 max-w-6xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold">Instellingen ⚙️</h1>
         <p className="text-muted-foreground">

@@ -13,7 +13,7 @@ export default function Dashboard() {
   const [activeTab, setActiveTab] = useState("recentGames");
 
   return (
-    <div className="space-y-6 px-6 my-6 max-w-screen">      
+    <div className="space-y-6 px-6 my-6 max-w-6xl mx-auto">      
       <div>
         <h1 className="text-3xl font-bold mb-2">Welkom terug, {user?.name.split(" ")[0] || user?.name}!</h1>
         <p className="text-muted-foreground">

@@ -45,7 +45,7 @@ export default function TournamentsIndex() {
     }
 
     return (
-        <div className="pt-6 space-y-6">
+        <div className="pt-6 space-y-6 max-w-6xl mx-auto">
 
             {tournaments.length === 0 ? (
                 <Card>

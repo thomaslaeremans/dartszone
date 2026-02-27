@@ -112,7 +112,7 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
   const canStartDirectKnockout = !isGroupTournament;
 
   return (
-    <div className={`p-6 space-y-6 mx-auto ${activeTab === 'knockout' || activeTab === 'consolation' ? 'max-w-full' : 'max-w-6xl'}`}>
+    <div className={`p-6 space-y-6 mx-auto max-w-6xl`}>
       <div className="flex justify-between items-center">
         <Button variant="ghost" onClick={() => navigate('/tournaments')}>
           <ArrowLeft className="mr-2 h-4 w-4" />

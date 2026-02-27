@@ -25,7 +25,7 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
   const isOwnProfile = !userOverride; // alleen eigen profiel heeft edit button
 
   return (
-    <>
+    <div className="space-y-6 max-w-6xl mx-auto">
       <div
         className="profile-banner mx-1 p-8 bg-gradient-to-br from-red-800 via-red-600 to-red-500"
         style={{
@@ -144,6 +144,6 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
