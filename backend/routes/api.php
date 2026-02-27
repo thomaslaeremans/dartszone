@@ -20,31 +20,35 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/user/profile', [AuthController::class, 'updateProfile']);
     Route::put('/user/password', [AuthController::class, 'updatePassword']);
     Route::post('/user/avatar', [AuthController::class, 'updateAvatar']);
-    Route::get('/users/search', [UserController::class, 'search']); // user search
+    Route::get('/users/search', [UserController::class, 'search']);
     Route::get('/users/{id}', [UserController::class, 'show']);
 
     // Match routes
     Route::post('/matches', [DartsMatchController::class, 'store']);
-    Route::get('/matches', [DartsMatchController::class, 'index']); // Recente matches
-    Route::get('/matches/{id}', [DartsMatchController::class, 'show']); // Match detail
+    Route::get('/matches', [DartsMatchController::class, 'index']);
+    Route::get('/matches/{id}', [DartsMatchController::class, 'show']);
 
     // Tournament routes
-    Route::get('/tournaments', [TournamentController::class, 'index']); // overzicht tornooi
-    Route::post('/tournaments', [TournamentController::class, 'store']); // create tornooi
-    Route::get('/tournaments/{id}', [TournamentController::class, 'show']); // detailpagina tornooi
-    Route::put('/tournaments/{id}', [TournamentController::class, 'update']); // update tornooi instellingen
-    Route::post('/tournaments/{id}/groups', [TournamentController::class, 'saveGroups']); // Groepen opslagen
-    Route::post('/tournaments/{id}/generate-matches', [TournamentController::class, 'generateGroupMatches']); // Wedstrijden groepsfase genereren
-    Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']); // groepsfase starten
-    Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']); // Match score invullen
-    Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']); // groepsfase beeindigen en brackets maken
+    Route::get('/tournaments', [TournamentController::class, 'index']);
+    Route::post('/tournaments', [TournamentController::class, 'store']);
+    Route::get('/tournaments/{id}', [TournamentController::class, 'show']);
+    Route::put('/tournaments/{id}', [TournamentController::class, 'update']);
+    Route::post('/tournaments/{id}/groups', [TournamentController::class, 'saveGroups']);
+    Route::post('/tournaments/{id}/generate-matches', [TournamentController::class, 'generateGroupMatches']);
+    Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']);
+    Route::post('/tournaments/{id}/start-knockout', [TournamentController::class, 'startKnockout']); // direct knockout
+    Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']);
+    Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']);
+
+    // Participant routes
+    Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);
+    Route::delete('/tournaments/{id}/participants/{participantId}', [TournamentController::class, 'removeParticipant']);
 
     // Friends
     Route::get('/friends', [FriendController::class, 'index']);
     Route::post('/friends/add', [FriendController::class, 'add']);
     Route::post('/friends/{id}/accept', [FriendController::class, 'accept']);
     Route::delete('/friends/{id}', [FriendController::class, 'remove']);
-
 
     // Challenges
     Route::get('/challenges', [ChallengeController::class, 'index']);
@@ -54,10 +58,4 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/challenges/{id}/throw', [ChallengeController::class, 'throw']);
     Route::get('/challenges/{id}', [ChallengeController::class, 'show']);
     Route::post('/challenges/{id}/complete', [ChallengeController::class, 'complete']);
-
-
-
-    // Participant routes
-    Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);
-    Route::delete('/tournaments/{id}/participants/{participantId}', [TournamentController::class, 'removeParticipant']);
 });

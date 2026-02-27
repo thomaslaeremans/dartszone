@@ -74,7 +74,7 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'scheduled': return <Badge variant="outline" className="bg-gray-100">Gepland</Badge>;
+      case 'scheduled': return <Badge variant="outline" className="bg-background">Gepland</Badge>;
       case 'in_progress': return <Badge className="bg-blue-500">Bezig</Badge>;
       case 'completed': return <Badge className="bg-green-500">Afgelopen</Badge>;
       default: return null;

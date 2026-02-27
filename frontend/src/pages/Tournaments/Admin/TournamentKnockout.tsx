@@ -222,7 +222,7 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
       </h2>
 
       <div className="overflow-x-scroll pb-4">
-        <div className="inline-flex gap-8">
+        <div className="inline-flex gap-4">
           {rounds.map((round) => {
             const isFirstRound = round === maxRound;
             const roundMatches = matchesByRound[round].sort((a, b) => a.position - b.position);
@@ -250,8 +250,8 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
             const useSlots = isFirstRound && byeCards.length > 0;
 
             return (
-              <div key={round} className="flex flex-col gap-4 w-[250px] flex-shrink-0">
-                <h3 className="font-bold text-lg text-center mb-2">{getRoundName(round)}</h3>
+              <div key={round} className="flex flex-col gap-2 w-[250px] flex-shrink-0">
+                <h3 className="font-bold text-m text-center mb-2 bg-red-100 border border-red-700 text-red-700 dark:bg-red-950 dark:text-red-600 p-2 rounded-lg">{getRoundName(round)}</h3>
                 <div className="flex flex-col justify-around h-full gap-4">
                   {useSlots
                     ? firstRoundSlots.map(slot =>

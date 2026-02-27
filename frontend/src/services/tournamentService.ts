@@ -1,4 +1,3 @@
-import { id } from 'zod/v4/locales';
 import api from './api';
 
 export interface TournamentData {
@@ -56,7 +55,7 @@ export const tournamentAPI = {
     return response.data;
   },
 
-  saveGroups: async (tournamentId: number, data: { groups: any[]; settings: { legs: number; startScore: number } }) => {
+  saveGroups: async (tournamentId: number, data: { groups: any[]; settings: any }) => {
     const response = await api.post(`/tournaments/${tournamentId}/groups`, data);
     return response.data;
   },
@@ -71,19 +70,35 @@ export const tournamentAPI = {
     return response.data;
   },
 
-  updateMatchScore: async (tournamentId: number, matchId: number, player1Legs: number, player2Legs: number, matchType: 'group' | 'knockout' = 'group') => {
-  const response = await api.put(`/tournaments/${tournamentId}/matches/${matchId}/score`, {
-    player1_legs_won: player1Legs,
-    player2_legs_won: player2Legs,
-    match_type: matchType,
-  });
-  return response.data;
-},
+  /** Start een direct knockout (geen groepsfase) */
+  startKnockout: async (tournamentId: number, settings: {
+    knockout_legs: number;
+    knockout_final_legs: number;
+    consolation_legs?: number;
+    consolation_final_legs?: number;
+    start_score: number;
+  }) => {
+    const response = await api.post(`/tournaments/${tournamentId}/start-knockout`, settings);
+    return response.data;
+  },
+
+  updateMatchScore: async (
+    tournamentId: number,
+    matchId: number,
+    player1Legs: number,
+    player2Legs: number,
+    matchType: 'group' | 'knockout' = 'group'
+  ) => {
+    const response = await api.put(`/tournaments/${tournamentId}/matches/${matchId}/score`, {
+      player1_legs_won: player1Legs,
+      player2_legs_won: player2Legs,
+      match_type: matchType,
+    });
+    return response.data;
+  },
 
   endGroupStage: async (tournamentId: number) => {
     const response = await api.post(`/tournaments/${tournamentId}/end-group-stage`);
     return response.data;
   },
-
-  
 };

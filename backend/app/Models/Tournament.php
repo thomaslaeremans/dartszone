@@ -19,6 +19,11 @@ class Tournament extends Model
         'max_players',
         'has_group_stage',
         'has_consolation_knockout',
+        'knockout_legs',
+        'knockout_final_legs',
+        'consolation_legs',
+        'consolation_final_legs',
+        'knockout_start_score',
         'allow_online_registration',
         'registration_deadline_date',
         'registration_deadline_time',
@@ -31,21 +36,20 @@ class Tournament extends Model
     ];
 
     protected $casts = [
-        'start_date' => 'date:Y-m-d',
+        'start_date'                => 'date:Y-m-d',
         'registration_deadline_date' => 'date:Y-m-d',
-        'has_group_stage' => 'boolean',
-        'has_consolation_knockout' => 'boolean',
+        'has_group_stage'           => 'boolean',
+        'has_consolation_knockout'  => 'boolean',
         'allow_online_registration' => 'boolean',
-        'tablet_scoring' => 'boolean',
-        'money_in_out' => 'boolean',
-        'registration_fee' => 'decimal:2',
+        'tablet_scoring'            => 'boolean',
+        'money_in_out'              => 'boolean',
+        'registration_fee'          => 'decimal:2',
     ];
 
-    // Custom accessors voor tijd velden
     protected function startTime(): Attribute
     {
         return Attribute::make(
-            get: fn($value) => $value ? substr($value, 0, 5) : null, // Returns HH:MM
+            get: fn($value) => $value ? substr($value, 0, 5) : null,
             set: fn($value) => $value,
         );
     }
@@ -53,7 +57,7 @@ class Tournament extends Model
     protected function registrationDeadlineTime(): Attribute
     {
         return Attribute::make(
-            get: fn($value) => $value ? substr($value, 0, 5) : null, // Returns HH:MM
+            get: fn($value) => $value ? substr($value, 0, 5) : null,
             set: fn($value) => $value,
         );
     }

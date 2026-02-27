@@ -13,6 +13,12 @@ import { tournamentAPI } from '@/services/tournamentService';
 import { useToast } from '@/hooks/use-toast';
 import TournamentKnockout from './TournamentKnockout';
 import TournamentConsolationKnockout from './TournamentconsolationKnockout';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+  DialogDescription, DialogFooter,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 interface TournamentDetailAdminProps {
   tournament: any;
@@ -24,50 +30,86 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
   const { toast } = useToast();
   const [isStarting, setIsStarting] = useState(false);
 
+  // Knockout settings dialog (for direct knockout)
+  const [showKnockoutDialog, setShowKnockoutDialog] = useState(false);
+  const [knockoutSettings, setKnockoutSettings] = useState({
+    knockout_legs: 3,
+    knockout_final_legs: 5,
+    consolation_legs: 3,
+    consolation_final_legs: 3,
+    start_score: 501,
+  });
+
   const getDefaultTab = () => {
-    if (tournament.status === 'upcoming') return "info";
-    if (tournament.has_group_stage) return "matches";
-    return "knockout";
+    if (tournament.status === 'upcoming') return 'info';
+    if (tournament.has_group_stage) return 'matches';
+    return 'knockout';
   };
 
   const [activeTab, setActiveTab] = useState(getDefaultTab);
 
+  // ── Start groepsfase ──────────────────────────────────────────
   const handleStartGroupStage = async () => {
     setIsStarting(true);
     try {
       const result = await tournamentAPI.startGroupStage(tournament.id);
-      toast({
-        title: "Groepsfase gestart!",
-        description: `${result.matches_generated} wedstrijden aangemaakt.`,
-      });
-
-      if (onUpdate) {
-        await onUpdate();
-      }
-
-      setActiveTab("matches");
-
+      toast({ title: 'Groepsfase gestart!', description: `${result.matches_generated} wedstrijden aangemaakt.` });
+      await onUpdate?.();
+      setActiveTab('matches');
     } catch (error: any) {
-      toast({
-        title: "Fout bij starten",
-        description: error.response?.data?.message || "Er is iets misgegaan",
-        variant: "destructive",
-      });
+      toast({ title: 'Fout bij starten', description: error.response?.data?.message || 'Er is iets misgegaan', variant: 'destructive' });
     } finally {
       setIsStarting(false);
     }
   };
 
+  // ── Start direct knockout ─────────────────────────────────────
+  const handleStartKnockout = async () => {
+    setIsStarting(true);
+    try {
+      const result = await tournamentAPI.startKnockout(tournament.id, knockoutSettings);
+      toast({ title: 'Knockout gestart!', description: `${result.matches_generated} wedstrijden aangemaakt.` });
+      setShowKnockoutDialog(false);
+      await onUpdate?.();
+      setActiveTab('knockout');
+    } catch (error: any) {
+      toast({ title: 'Fout bij starten', description: error.response?.data?.message || 'Er is iets misgegaan', variant: 'destructive' });
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  // ── Tabs definitie ────────────────────────────────────────────
   const tabs = [
     ...(tournament.status === 'upcoming' ? [
-      { value: "info", label: "Instellingen", icon: <Settings className='w-3 h-3' /> },
-      { value: "players", label: "Deelnemers", icon: <Users className='w-3 h-3' /> },
+      { value: 'info',    label: 'Instellingen', icon: <Settings className='w-3 h-3' /> },
+      { value: 'players', label: 'Deelnemers',   icon: <Users className='w-3 h-3' /> },
     ] : []),
-    ...(tournament.has_group_stage && tournament.status === 'upcoming' ? [{ value: "groups", label: "Groepsfase", icon: <GalleryHorizontalEnd className='w-3 h-3' /> }] : []),
-    ...(tournament.status !== 'upcoming' && tournament.has_group_stage ? [{ value: "matches", label: "Groepsfase", icon: <GalleryHorizontalEnd className='w-3 h-3' /> }] : []),
-    ...(tournament.status !== 'upcoming' ? [{ value: "knockout", label: "Knockout", icon: <Network className='w-3 h-3' /> }] : []),
-    ...(tournament.has_consolation_knockout && tournament.status !== 'upcoming' ? [{ value: "consolation", label: "Troost Knockout", icon: <Network className='w-3 h-3' /> }] : []),
+    // Groepen tab (alleen bij groepsfase + upcoming)
+    ...(tournament.has_group_stage && tournament.status === 'upcoming'
+      ? [{ value: 'groups', label: 'Groepsfase', icon: <GalleryHorizontalEnd className='w-3 h-3' /> }]
+      : []),
+    // Groepsfase wedstrijden (lopend)
+    ...(tournament.status !== 'upcoming' && tournament.has_group_stage
+      ? [{ value: 'matches', label: 'Groepsfase', icon: <GalleryHorizontalEnd className='w-3 h-3' /> }]
+      : []),
+    // Knockout tab (altijd zichtbaar als gestart)
+    ...(tournament.status !== 'upcoming'
+      ? [{ value: 'knockout', label: 'Knockout', icon: <Network className='w-3 h-3' /> }]
+      : []),
+    // Troost knockout tab
+    ...(tournament.has_consolation_knockout && tournament.status !== 'upcoming'
+      ? [{ value: 'consolation', label: 'Troost Knockout', icon: <Network className='w-3 h-3' /> }]
+      : []),
   ];
+
+  // ── Start-knop logica ─────────────────────────────────────────
+  const showStartButton = tournament.status === 'upcoming';
+  const isGroupTournament = tournament.has_group_stage;
+  // Voor groepsfase: toon knop enkel als er groepen zijn
+  const canStartGroupStage = isGroupTournament && tournament.groups && tournament.groups.length > 0;
+  // Voor direct knockout: toon altijd als upcoming & geen groepsfase
+  const canStartDirectKnockout = !isGroupTournament;
 
   return (
     <div className={`p-6 space-y-6 mx-auto ${activeTab === 'knockout' || activeTab === 'consolation' ? 'max-w-full' : 'max-w-6xl'}`}>
@@ -81,14 +123,20 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
       <div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between mb-2">
           <h1 className="text-4xl font-bold">{tournament.name}</h1>
-          {tournament.status === 'upcoming' && tournament.groups && tournament.groups.length > 0 && (
-            <Button
-              className='bg-green-600 hover:bg-green-700'
-              onClick={handleStartGroupStage}
-              disabled={isStarting}
-            >
-              {isStarting ? 'Bezig...' : 'Start Groepsfase'}
-            </Button>
+
+          {showStartButton && (
+            <>
+              {canStartGroupStage && (
+                <Button className='bg-green-600 hover:bg-green-700' onClick={handleStartGroupStage} disabled={isStarting}>
+                  {isStarting ? 'Bezig...' : 'Start Groepsfase'}
+                </Button>
+              )}
+              {canStartDirectKnockout && (
+                <Button className='bg-green-600 hover:bg-green-700' onClick={() => setShowKnockoutDialog(true)} disabled={isStarting}>
+                  Start Knockout
+                </Button>
+              )}
+            </>
           )}
         </div>
         {tournament.description && (
@@ -140,20 +188,110 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
         <TabsContent value="groups">
           <TournamentGroups tournament={tournament} isOwner={true} onUpdate={onUpdate} />
         </TabsContent>
+
         {tournament.status !== 'upcoming' && (
           <>
-            <TabsContent value="matches">
-              <TournamentMatches tournament={tournament} isOwner={true} onUpdate={onUpdate} />
-            </TabsContent>
+            {tournament.has_group_stage && (
+              <TabsContent value="matches">
+                <TournamentMatches tournament={tournament} isOwner={true} onUpdate={onUpdate} />
+              </TabsContent>
+            )}
             <TabsContent value="knockout">
               <TournamentKnockout tournament={tournament} bracketType="main" isOwner={true} onUpdate={onUpdate} />
             </TabsContent>
-            <TabsContent value="consolation">
-              <TournamentConsolationKnockout tournament={tournament} isOwner={true} onUpdate={onUpdate} />
-            </TabsContent>
+            {tournament.has_consolation_knockout && (
+              <TabsContent value="consolation">
+                <TournamentConsolationKnockout tournament={tournament} isOwner={true} onUpdate={onUpdate} />
+              </TabsContent>
+            )}
           </>
         )}
       </Tabs>
+
+      {/* ── Start Knockout Dialog ─────────────────────────────── */}
+      <Dialog open={showKnockoutDialog} onOpenChange={setShowKnockoutDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Knockout instellingen</DialogTitle>
+            <DialogDescription>
+              Stel de legs en startscore in voor het knockout tornooi.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Start score */}
+            <div className="space-y-1">
+              <Label>Startscore</Label>
+              <Select
+                value={String(knockoutSettings.start_score)}
+                onValueChange={(v) => setKnockoutSettings(s => ({ ...s, start_score: Number(v) }))}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="170">170</SelectItem>
+                  <SelectItem value="301">301</SelectItem>
+                  <SelectItem value="501">501</SelectItem>
+                  <SelectItem value="701">701</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Separator />
+            <p className="text-sm font-medium">Knockout</p>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Best of (rondes)</Label>
+                <Input
+                  type="number" min={1} step={2}
+                  value={knockoutSettings.knockout_legs}
+                  onChange={(e) => setKnockoutSettings(s => ({ ...s, knockout_legs: Number(e.target.value) }))}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>Best of (finale)</Label>
+                <Input
+                  type="number" min={1} step={2}
+                  value={knockoutSettings.knockout_final_legs}
+                  onChange={(e) => setKnockoutSettings(s => ({ ...s, knockout_final_legs: Number(e.target.value) }))}
+                />
+              </div>
+            </div>
+
+            {tournament.has_consolation_knockout && (
+              <>
+                <Separator />
+                <p className="text-sm font-medium">Troost Knockout</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label>Best of (rondes)</Label>
+                    <Input
+                      type="number" min={1} step={2}
+                      value={knockoutSettings.consolation_legs}
+                      onChange={(e) => setKnockoutSettings(s => ({ ...s, consolation_legs: Number(e.target.value) }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Best of (finale)</Label>
+                    <Input
+                      type="number" min={1} step={2}
+                      value={knockoutSettings.consolation_final_legs}
+                      onChange={(e) => setKnockoutSettings(s => ({ ...s, consolation_final_legs: Number(e.target.value) }))}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowKnockoutDialog(false)}>Annuleren</Button>
+            <Button className="bg-green-600 hover:bg-green-700" onClick={handleStartKnockout} disabled={isStarting}>
+              {isStarting ? 'Bezig...' : 'Start Knockout'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

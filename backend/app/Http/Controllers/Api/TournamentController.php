@@ -232,6 +232,86 @@ class TournamentController extends Controller
         return response()->json(['message' => 'Deelnemer verwijderd']);
     }
 
+    // ─────────────────────────────────────────────────────────────
+    // DIRECT KNOCKOUT (geen groepsfase)
+    // ─────────────────────────────────────────────────────────────
+
+    public function startKnockout(Request $request, $id)
+    {
+        $tournament = Tournament::with('participants')->findOrFail($id);
+
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+        if ($tournament->status !== 'upcoming') {
+            return response()->json(['message' => 'Toernooi is al gestart'], 400);
+        }
+        if ($tournament->has_group_stage) {
+            return response()->json(['message' => 'Dit toernooi heeft een groepsfase'], 400);
+        }
+        if ($tournament->participants->count() < 2) {
+            return response()->json(['message' => 'Minimum 2 deelnemers vereist'], 400);
+        }
+
+        $validated = $request->validate([
+            'knockout_legs'          => 'required|integer|min:1',
+            'knockout_final_legs'    => 'required|integer|min:1',
+            'consolation_legs'       => 'nullable|integer|min:1',
+            'consolation_final_legs' => 'nullable|integer|min:1',
+            'start_score'            => 'required|integer|in:170,301,501,701',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $tournament->update([
+                'status'                => 'ongoing',
+                'knockout_legs'         => $validated['knockout_legs'],
+                'knockout_final_legs'   => $validated['knockout_final_legs'],
+                'consolation_legs'      => $validated['consolation_legs'] ?? 3,
+                'consolation_final_legs' => $validated['consolation_final_legs'] ?? 3,
+                'knockout_start_score'  => $validated['start_score'],
+            ]);
+
+            KnockoutMatch::where('tournament_id', $id)->delete();
+
+            $playerIds = $tournament->participants->pluck('id')->shuffle()->values()->toArray();
+
+            $matchesCreated = $this->generateKnockoutBracket(
+                $tournament->id,
+                $playerIds,
+                'main',
+                $validated['knockout_legs'],
+                $validated['knockout_final_legs'],
+                $validated['start_score']
+            );
+
+            DB::commit();
+
+            $tournament = Tournament::with([
+                'address',
+                'user',
+                'participants',
+                'knockoutMatches.player1',
+                'knockoutMatches.player2',
+                'knockoutMatches.winner',
+            ])->findOrFail($id);
+
+            return response()->json([
+                'message'          => 'Knockout gestart!',
+                'matches_generated' => $matchesCreated,
+                'tournament'       => $tournament,
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Er is een fout opgetreden', 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // GROUP STAGE
+    // ─────────────────────────────────────────────────────────────
+
     public function saveGroups(Request $request, $id)
     {
         $tournament = Tournament::findOrFail($id);
@@ -241,18 +321,18 @@ class TournamentController extends Controller
         }
 
         $validated = $request->validate([
-            'groups' => 'required|array',
-            'groups.*.name' => 'required|string|max:255',
-            'groups.*.participants' => 'array',
-            'groups.*.participants.*.id' => 'required|exists:tournament_participants,id',
-            'settings' => 'required|array',
-            'settings.legs' => 'required|integer',
-            'settings.startScore' => 'required|integer',
-            'settings.qualifiersPerGroup' => 'required|integer|min:1',
-            'settings.knockoutLegs' => 'required|integer',
-            'settings.knockoutFinalLegs' => 'required|integer',
-            'settings.consolationLegs' => 'nullable|integer',
-            'settings.consolationFinalLegs' => 'nullable|integer',
+            'groups'                              => 'required|array',
+            'groups.*.name'                       => 'required|string|max:255',
+            'groups.*.participants'               => 'array',
+            'groups.*.participants.*.id'          => 'required|exists:tournament_participants,id',
+            'settings'                            => 'required|array',
+            'settings.legs'                       => 'required|integer',
+            'settings.startScore'                 => 'required|integer',
+            'settings.qualifiersPerGroup'         => 'required|integer|min:1',
+            'settings.knockoutLegs'               => 'required|integer',
+            'settings.knockoutFinalLegs'          => 'required|integer',
+            'settings.consolationLegs'            => 'nullable|integer',
+            'settings.consolationFinalLegs'       => 'nullable|integer',
         ]);
 
         try {
@@ -260,20 +340,20 @@ class TournamentController extends Controller
 
             foreach ($validated['groups'] as $groupData) {
                 $group = TournamentGroup::create([
-                    'tournament_id' => $id,
-                    'name' => $groupData['name'],
-                    'legs' => $validated['settings']['legs'],
-                    'start_score' => $validated['settings']['startScore'],
+                    'tournament_id'        => $id,
+                    'name'                 => $groupData['name'],
+                    'legs'                 => $validated['settings']['legs'],
+                    'start_score'          => $validated['settings']['startScore'],
                     'qualifiers_per_group' => $validated['settings']['qualifiersPerGroup'],
-                    'knockout_legs' => $validated['settings']['knockoutLegs'],
-                    'knockout_final_legs' => $validated['settings']['knockoutFinalLegs'],
-                    'consolation_legs' => $validated['settings']['consolationLegs'] ?? 3,
+                    'knockout_legs'        => $validated['settings']['knockoutLegs'],
+                    'knockout_final_legs'  => $validated['settings']['knockoutFinalLegs'],
+                    'consolation_legs'     => $validated['settings']['consolationLegs'] ?? 3,
                     'consolation_final_legs' => $validated['settings']['consolationFinalLegs'] ?? 3,
                 ]);
 
                 foreach ($groupData['participants'] ?? [] as $participant) {
                     TournamentGroupParticipant::create([
-                        'group_id' => $group->id,
+                        'group_id'       => $group->id,
                         'participant_id' => $participant['id'],
                     ]);
                 }
@@ -281,9 +361,8 @@ class TournamentController extends Controller
 
             return response()->json([
                 'message' => 'Groepen opgeslagen',
-                'groups' => TournamentGroup::where('tournament_id', $id)
-                    ->with('groupParticipants.participant')
-                    ->get(),
+                'groups'  => TournamentGroup::where('tournament_id', $id)
+                    ->with('groupParticipants.participant')->get(),
             ]);
         } catch (\Exception $e) {
             return response()->json(['message' => 'Er is een fout opgetreden', 'error' => $e->getMessage()], 500);
@@ -304,7 +383,7 @@ class TournamentController extends Controller
             return response()->json(['message' => 'Geen groepen aangemaakt'], 400);
         }
 
-        $totalParticipants = $tournament->participants->count();
+        $totalParticipants   = $tournament->participants->count();
         $assignedParticipants = $tournament->groups->sum(fn($g) => $g->groupParticipants->count());
 
         if ($totalParticipants !== $assignedParticipants) {
@@ -319,18 +398,17 @@ class TournamentController extends Controller
             foreach ($tournament->groups as $group) {
                 GroupMatch::where('group_id', $group->id)->delete();
                 $participants = $group->groupParticipants->pluck('participant')->all();
-
                 if (count($participants) < 2) continue;
 
                 $matches = $this->generateBalancedRoundRobin($participants);
                 $matchNumber = 1;
                 foreach ($matches as $match) {
                     GroupMatch::create([
-                        'group_id' => $group->id,
-                        'player1_id' => $match[0]->id,
-                        'player2_id' => $match[1]->id,
+                        'group_id'     => $group->id,
+                        'player1_id'   => $match[0]->id,
+                        'player2_id'   => $match[1]->id,
                         'match_number' => $matchNumber++,
-                        'status' => 'scheduled',
+                        'status'       => 'scheduled',
                     ]);
                     $matchesGenerated++;
                 }
@@ -349,9 +427,9 @@ class TournamentController extends Controller
             ])->findOrFail($id);
 
             return response()->json([
-                'message' => 'Groepsfase gestart!',
+                'message'          => 'Groepsfase gestart!',
                 'matches_generated' => $matchesGenerated,
-                'tournament' => $tournament,
+                'tournament'       => $tournament,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -373,7 +451,6 @@ class TournamentController extends Controller
             for ($i = 0; $i < $n / 2; $i++) {
                 $home = ($round + $i) % ($n - 1);
                 $away = $i === 0 ? $n - 1 : ($n - 1 - $i + $round) % ($n - 1);
-
                 if ($participants[$home] !== null && $participants[$away] !== null) {
                     $matches[] = [$participants[$home], $participants[$away]];
                 }
@@ -381,92 +458,6 @@ class TournamentController extends Controller
         }
 
         return $matches;
-    }
-
-    public function updateMatchScore(Request $request, $id, $matchId)
-    {
-        $tournament = Tournament::findOrFail($id);
-
-        if ($tournament->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
-
-        $validated = $request->validate([
-            'player1_legs_won' => 'required|integer|min:0',
-            'player2_legs_won' => 'required|integer|min:0',
-            'match_type' => 'required|in:group,knockout',
-        ]);
-
-        $winnerId = null;
-        if ($validated['player1_legs_won'] > $validated['player2_legs_won']) {
-            $winnerId = 'player1_id';
-        } elseif ($validated['player2_legs_won'] > $validated['player1_legs_won']) {
-            $winnerId = 'player2_id';
-        }
-
-        if ($validated['match_type'] === 'knockout') {
-            $match = KnockoutMatch::where('tournament_id', $id)->where('id', $matchId)->firstOrFail();
-            $match->update([
-                'player1_legs_won' => $validated['player1_legs_won'],
-                'player2_legs_won' => $validated['player2_legs_won'],
-                'winner_id' => $match->$winnerId,
-                'status' => 'completed',
-                'played_at' => now(),
-            ]);
-            $this->promoteWinnerToNextRound($match);
-            return response()->json(['message' => 'Score bijgewerkt', 'match' => $match->load(['player1', 'player2', 'winner'])]);
-        } else {
-            $match = GroupMatch::where('id', $matchId)
-                ->whereHas('group', fn($q) => $q->where('tournament_id', $id))
-                ->firstOrFail();
-            $match->update([
-                'player1_legs_won' => $validated['player1_legs_won'],
-                'player2_legs_won' => $validated['player2_legs_won'],
-                'winner_id' => $match->$winnerId,
-                'status' => 'completed',
-                'played_at' => now(),
-            ]);
-            return response()->json(['message' => 'Score bijgewerkt', 'match' => $match->load(['player1', 'player2', 'winner'])]);
-        }
-    }
-
-    private function promoteWinnerToNextRound(KnockoutMatch $match)
-    {
-        if (!$match->winner_id || $match->round <= 1) return;
-
-        $nextRound = $match->round - 1;
-        $nextPosition = (int) floor($match->position / 2);
-
-        $group = TournamentGroup::where('tournament_id', $match->tournament_id)->first();
-        $isFinal = $nextRound === 1;
-
-        $legs = $match->bracket_type === 'main'
-            ? ($isFinal ? ($group->knockout_final_legs ?? 5) : ($group->knockout_legs ?? 3))
-            : ($isFinal ? ($group->consolation_final_legs ?? 3) : ($group->consolation_legs ?? 3));
-
-        $nextMatch = KnockoutMatch::where('tournament_id', $match->tournament_id)
-            ->where('bracket_type', $match->bracket_type)
-            ->where('round', $nextRound)
-            ->where('position', $nextPosition)
-            ->first();
-
-        if (!$nextMatch) {
-            $nextMatch = KnockoutMatch::create([
-                'tournament_id' => $match->tournament_id,
-                'bracket_type' => $match->bracket_type,
-                'round' => $nextRound,
-                'position' => $nextPosition,
-                'legs' => $legs,
-                'start_score' => $match->start_score,
-                'status' => 'scheduled',
-            ]);
-        }
-
-        if ($match->position % 2 === 0) {
-            $nextMatch->update(['player1_id' => $match->winner_id]);
-        } else {
-            $nextMatch->update(['player2_id' => $match->winner_id]);
-        }
     }
 
     public function endGroupStage(Request $request, $id)
@@ -490,31 +481,26 @@ class TournamentController extends Controller
             return response()->json(['message' => 'Niet alle groepswedstrijden zijn afgelopen'], 400);
         }
 
-        $firstGroup = $tournament->groups->first();
+        $firstGroup        = $tournament->groups->first();
         $qualifiersPerGroup = $firstGroup->qualifiers_per_group ?? 2;
-        $knockoutLegs = $firstGroup->knockout_legs ?? 3;
+        $knockoutLegs      = $firstGroup->knockout_legs ?? 3;
         $knockoutFinalLegs = $firstGroup->knockout_final_legs ?? 5;
-        $consolationLegs = $firstGroup->consolation_legs ?? 3;
+        $consolationLegs   = $firstGroup->consolation_legs ?? 3;
         $consolationFinalLegs = $firstGroup->consolation_final_legs ?? 3;
-        $startScore = $firstGroup->start_score ?? 501;
+        $startScore        = $firstGroup->start_score ?? 501;
 
-        // Build seeded lists:
-        // Winners: A1, B1, C1, ..., A2, B2, C2, ..., A3, B3, C3, ...
-        // This ensures groups are balanced in the bracket
         $groupStandings = [];
         foreach ($tournament->groups as $group) {
             $groupStandings[] = $this->calculateGroupStandings($group);
         }
 
         $winners = [];
-        $losers = [];
-
+        $losers  = [];
         $maxPosition = max(array_map('count', $groupStandings));
 
         for ($pos = 0; $pos < $maxPosition; $pos++) {
             foreach ($groupStandings as $standings) {
                 if (!isset($standings[$pos])) continue;
-
                 if ($pos < $qualifiersPerGroup) {
                     $winners[] = $standings[$pos]['player_id'];
                 } elseif ($tournament->has_consolation_knockout) {
@@ -548,11 +534,259 @@ class TournamentController extends Controller
         }
 
         return response()->json([
-            'message' => 'Groepsfase beëindigd',
-            'main_matches_generated' => $mainMatches,
+            'message'                    => 'Groepsfase beëindigd',
+            'main_matches_generated'     => $mainMatches,
             'consolation_matches_generated' => $consolationMatches,
         ]);
     }
+
+    // ─────────────────────────────────────────────────────────────
+    // MATCH SCORES
+    // ─────────────────────────────────────────────────────────────
+
+    public function updateMatchScore(Request $request, $id, $matchId)
+    {
+        $tournament = Tournament::findOrFail($id);
+
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'player1_legs_won' => 'required|integer|min:0',
+            'player2_legs_won' => 'required|integer|min:0',
+            'match_type'       => 'required|in:group,knockout',
+        ]);
+
+        $winnerId = null;
+        if ($validated['player1_legs_won'] > $validated['player2_legs_won']) {
+            $winnerId = 'player1_id';
+        } elseif ($validated['player2_legs_won'] > $validated['player1_legs_won']) {
+            $winnerId = 'player2_id';
+        }
+
+        if ($validated['match_type'] === 'knockout') {
+            $match = KnockoutMatch::where('tournament_id', $id)->where('id', $matchId)->firstOrFail();
+            $match->update([
+                'player1_legs_won' => $validated['player1_legs_won'],
+                'player2_legs_won' => $validated['player2_legs_won'],
+                'winner_id'        => $match->$winnerId,
+                'status'           => 'completed',
+                'played_at'        => now(),
+            ]);
+            $this->promoteWinnerToNextRound($match, $tournament);
+            return response()->json(['message' => 'Score bijgewerkt', 'match' => $match->load(['player1', 'player2', 'winner'])]);
+        } else {
+            $match = GroupMatch::where('id', $matchId)
+                ->whereHas('group', fn($q) => $q->where('tournament_id', $id))
+                ->firstOrFail();
+            $match->update([
+                'player1_legs_won' => $validated['player1_legs_won'],
+                'player2_legs_won' => $validated['player2_legs_won'],
+                'winner_id'        => $match->$winnerId,
+                'status'           => 'completed',
+                'played_at'        => now(),
+            ]);
+            return response()->json(['message' => 'Score bijgewerkt', 'match' => $match->load(['player1', 'player2', 'winner'])]);
+        }
+    }
+
+    private function promoteWinnerToNextRound(KnockoutMatch $match, Tournament $tournament)
+    {
+        if (!$match->winner_id) return;
+
+        // Get settings — group stage settings take priority
+        $group = TournamentGroup::where('tournament_id', $match->tournament_id)->first();
+
+        if ($group) {
+            $knockoutLegs         = $group->knockout_legs ?? 3;
+            $knockoutFinalLegs    = $group->knockout_final_legs ?? 5;
+            $consolationLegs      = $group->consolation_legs ?? 3;
+            $consolationFinalLegs = $group->consolation_final_legs ?? 3;
+            $startScore           = $group->start_score ?? 501;
+        } else {
+            $knockoutLegs         = $tournament->knockout_legs ?? 3;
+            $knockoutFinalLegs    = $tournament->knockout_final_legs ?? 5;
+            $consolationLegs      = $tournament->consolation_legs ?? 3;
+            $consolationFinalLegs = $tournament->consolation_final_legs ?? 3;
+            $startScore           = $tournament->knockout_start_score ?? 501;
+        }
+
+        // Check if this is the first (outermost) round of the main bracket
+        $isMainBracket = $match->bracket_type === 'main';
+        $isFirstRound  = false;
+
+        if ($isMainBracket) {
+            $maxRound     = KnockoutMatch::where('tournament_id', $match->tournament_id)
+                ->where('bracket_type', 'main')->max('round');
+            $isFirstRound = $match->round === $maxRound;
+        }
+
+        // Send loser to consolation bracket (only for direct knockout, first round)
+        if ($isMainBracket && $isFirstRound && $tournament->has_consolation_knockout && !$tournament->has_group_stage) {
+            $loserId = $match->winner_id === $match->player1_id
+                ? $match->player2_id
+                : $match->player1_id;
+
+            if ($loserId) {
+                $this->addLoserToConsolation($match, $loserId, $consolationLegs, $consolationFinalLegs, $startScore);
+            }
+        }
+
+        // Promote winner to next round
+        if ($match->round <= 1) return;
+
+        $nextRound    = $match->round - 1;
+        $nextPosition = (int) floor($match->position / 2);
+        $isFinal      = $nextRound === 1;
+
+        $legs = $match->bracket_type === 'main'
+            ? ($isFinal ? $knockoutFinalLegs    : $knockoutLegs)
+            : ($isFinal ? $consolationFinalLegs : $consolationLegs);
+
+        $nextMatch = KnockoutMatch::where('tournament_id', $match->tournament_id)
+            ->where('bracket_type', $match->bracket_type)
+            ->where('round', $nextRound)
+            ->where('position', $nextPosition)
+            ->first();
+
+        if (!$nextMatch) {
+            $nextMatch = KnockoutMatch::create([
+                'tournament_id' => $match->tournament_id,
+                'bracket_type'  => $match->bracket_type,
+                'round'         => $nextRound,
+                'position'      => $nextPosition,
+                'legs'          => $legs,
+                'start_score'   => $startScore,
+                'status'        => 'scheduled',
+            ]);
+        }
+
+        if ($match->position % 2 === 0) {
+            $nextMatch->update(['player1_id' => $match->winner_id]);
+        } else {
+            $nextMatch->update(['player2_id' => $match->winner_id]);
+        }
+    }
+
+    /**
+     * Dynamically place a loser into the consolation bracket.
+     *
+     * Strategy: each first-round main match position maps 1-to-1 to a consolation match.
+     * Main positions 0&1 → consolation first-round matches at positions 0 and 1
+     * (which then feed into consolation second round position 0).
+     */
+    private function addLoserToConsolation(
+        KnockoutMatch $mainMatch,
+        int $loserId,
+        int $consolationLegs,
+        int $consolationFinalLegs,
+        int $startScore
+    ) {
+        $tournamentId = $mainMatch->tournament_id;
+        $position     = $mainMatch->position;
+
+        // Total first-round main matches determines consolation bracket size
+        $totalFirstRoundMatches = KnockoutMatch::where('tournament_id', $tournamentId)
+            ->where('bracket_type', 'main')
+            ->where('round', $mainMatch->round)
+            ->count();
+
+        $n            = $totalFirstRoundMatches; // number of losers
+        $totalRounds  = (int) ceil(log(max($n, 2), 2));
+
+        // If only 2 losers → direct consolation final (round 1)
+        if ($totalRounds === 1) {
+            $this->placeInConsolationMatch(
+                $tournamentId,
+                1,
+                0,
+                $position,
+                $loserId,
+                $consolationFinalLegs,
+                $startScore
+            );
+            return;
+        }
+
+        // Place loser in consolation first round at same position as main match
+        $consolationRound = $totalRounds;
+        $this->placeInConsolationMatch(
+            $tournamentId,
+            $consolationRound,
+            $position,
+            $position,
+            $loserId,
+            $consolationLegs,
+            $startScore
+        );
+
+        // Ensure next round match exists if both slots are filled
+        $consolMatch = KnockoutMatch::where('tournament_id', $tournamentId)
+            ->where('bracket_type', 'consolation')
+            ->where('round', $consolationRound)
+            ->where('position', $position)
+            ->first();
+
+        if ($consolMatch && $consolMatch->player1_id && $consolMatch->player2_id) {
+            $nextRound    = $consolationRound - 1;
+            $nextPosition = (int) floor($position / 2);
+            $nextLegs     = $nextRound === 1 ? $consolationFinalLegs : $consolationLegs;
+
+            KnockoutMatch::firstOrCreate(
+                [
+                    'tournament_id' => $tournamentId,
+                    'bracket_type'  => 'consolation',
+                    'round'         => $nextRound,
+                    'position'      => $nextPosition,
+                ],
+                [
+                    'legs'        => $nextLegs,
+                    'start_score' => $startScore,
+                    'status'      => 'scheduled',
+                ]
+            );
+        }
+    }
+
+    private function placeInConsolationMatch(
+        int $tournamentId,
+        int $round,
+        int $matchPosition,
+        int $bracketPosition,
+        int $playerId,
+        int $legs,
+        int $startScore
+    ) {
+        $match = KnockoutMatch::where('tournament_id', $tournamentId)
+            ->where('bracket_type', 'consolation')
+            ->where('round', $round)
+            ->where('position', $matchPosition)
+            ->first();
+
+        if (!$match) {
+            $match = KnockoutMatch::create([
+                'tournament_id' => $tournamentId,
+                'bracket_type'  => 'consolation',
+                'round'         => $round,
+                'position'      => $matchPosition,
+                'legs'          => $legs,
+                'start_score'   => $startScore,
+                'status'        => 'scheduled',
+            ]);
+        }
+
+        // Even bracketPosition → player1, odd → player2
+        if ($bracketPosition % 2 === 0) {
+            $match->update(['player1_id' => $playerId]);
+        } else {
+            $match->update(['player2_id' => $playerId]);
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // HELPERS
+    // ─────────────────────────────────────────────────────────────
 
     private function calculateGroupStandings($group): array
     {
@@ -560,12 +794,12 @@ class TournamentController extends Controller
 
         foreach ($group->groupParticipants as $gp) {
             $standings[$gp->participant->id] = [
-                'player_id' => $gp->participant->id,
-                'player_name' => $gp->participant->name,
-                'points' => 0,
+                'player_id'    => $gp->participant->id,
+                'player_name'  => $gp->participant->name,
+                'points'       => 0,
                 'won' => 0,
                 'lost' => 0,
-                'legs_for' => 0,
+                'legs_for'     => 0,
                 'legs_against' => 0,
                 'legs_diff' => 0,
             ];
@@ -576,9 +810,9 @@ class TournamentController extends Controller
                 $p1 = &$standings[$match->player1_id];
                 $p2 = &$standings[$match->player2_id];
 
-                $p1['legs_for'] += $match->player1_legs_won;
+                $p1['legs_for']     += $match->player1_legs_won;
                 $p1['legs_against'] += $match->player2_legs_won;
-                $p2['legs_for'] += $match->player2_legs_won;
+                $p2['legs_for']     += $match->player2_legs_won;
                 $p2['legs_against'] += $match->player1_legs_won;
 
                 if ($match->winner_id === $match->player1_id) {
@@ -618,15 +852,10 @@ class TournamentController extends Controller
         return array_values($standings);
     }
 
-    /**
-     * Returns the bracket slot order for a given bracket size.
-     * Ensures seed #1 is on the opposite side of seed #2, etc.
-     * e.g. size=8 → [0, 7, 3, 4, 1, 6, 2, 5]
-     */
     private function getBracketOrder(int $size): array
     {
         if ($size === 2) return [0, 1];
-        $half = $this->getBracketOrder($size / 2);
+        $half   = $this->getBracketOrder($size / 2);
         $result = [];
         foreach ($half as $pos) {
             $result[] = $pos;
@@ -635,14 +864,6 @@ class TournamentController extends Controller
         return $result;
     }
 
-    /**
-     * Generate a seeded knockout bracket.
-     *
-     * Seeds are placed using the standard bracket order so that:
-     * - #1 and #2 can only meet in the final
-     * - Byes go to the highest seeds (they get a free pass to the next round)
-     * - Bye players are inserted directly into the next round match — no ghost match is created
-     */
     private function generateKnockoutBracket(
         int $tournamentId,
         array $playerIds,
@@ -653,54 +874,45 @@ class TournamentController extends Controller
     ): int {
         if (count($playerIds) < 2) return 0;
 
-        $n = count($playerIds);
-        $totalRounds = (int) ceil(log($n, 2));
-        $bracketSize = (int) pow(2, $totalRounds);
+        $n            = count($playerIds);
+        $totalRounds  = (int) ceil(log($n, 2));
+        $bracketSize  = (int) pow(2, $totalRounds);
 
-        // Place seeds in bracket slots using standard seeding order
-        $order = $this->getBracketOrder($bracketSize);
+        $order        = $this->getBracketOrder($bracketSize);
         $bracketSlots = array_fill(0, $bracketSize, null);
         foreach ($playerIds as $seedIndex => $playerId) {
             $bracketSlots[$order[$seedIndex]] = $playerId;
         }
-        // Remaining slots stay null = bye
 
         $matchesCreated = 0;
 
         for ($i = 0; $i < $bracketSize; $i += 2) {
-            $p1 = $bracketSlots[$i];
-            $p2 = $bracketSlots[$i + 1];
+            $p1       = $bracketSlots[$i];
+            $p2       = $bracketSlots[$i + 1];
             $position = $i / 2;
 
-            if ($p1 === null && $p2 === null) {
-                // Both null — nothing to do
-                continue;
-            }
+            if ($p1 === null && $p2 === null) continue;
 
             if ($p1 === null || $p2 === null) {
-                // Bye: promote the real player directly into the next round match
                 $realPlayer = $p1 ?? $p2;
 
                 if ($totalRounds === 1) {
-                    // Only 1 round (final): this shouldn't happen with < 2 players
-                    // but handle gracefully — create a walkover match
                     KnockoutMatch::create([
                         'tournament_id' => $tournamentId,
-                        'bracket_type' => $bracketType,
-                        'round' => $totalRounds,
-                        'position' => $position,
-                        'player1_id' => $realPlayer,
-                        'player2_id' => null,
-                        'legs' => $finalLegs,
-                        'start_score' => $startScore,
-                        'status' => 'scheduled',
+                        'bracket_type'  => $bracketType,
+                        'round'         => $totalRounds,
+                        'position'      => $position,
+                        'player1_id'    => $realPlayer,
+                        'player2_id'    => null,
+                        'legs'          => $finalLegs,
+                        'start_score'   => $startScore,
+                        'status'        => 'scheduled',
                     ]);
                     $matchesCreated++;
                     continue;
                 }
 
-                // Place directly into next round
-                $nextRound = $totalRounds - 1;
+                $nextRound    = $totalRounds - 1;
                 $nextPosition = (int) floor($position / 2);
                 $nextRoundLegs = $nextRound === 1 ? $finalLegs : $legs;
 
@@ -713,39 +925,35 @@ class TournamentController extends Controller
                 if (!$nextMatch) {
                     $nextMatch = KnockoutMatch::create([
                         'tournament_id' => $tournamentId,
-                        'bracket_type' => $bracketType,
-                        'round' => $nextRound,
-                        'position' => $nextPosition,
-                        'legs' => $nextRoundLegs,
-                        'start_score' => $startScore,
-                        'status' => 'scheduled',
+                        'bracket_type'  => $bracketType,
+                        'round'         => $nextRound,
+                        'position'      => $nextPosition,
+                        'legs'          => $nextRoundLegs,
+                        'start_score'   => $startScore,
+                        'status'        => 'scheduled',
                     ]);
                 }
 
-                // Even position = player1 slot, odd = player2 slot
                 if ($position % 2 === 0) {
                     $nextMatch->update(['player1_id' => $realPlayer]);
                 } else {
                     $nextMatch->update(['player2_id' => $realPlayer]);
                 }
-
-                // No match created for the bye itself
                 continue;
             }
 
-            // Normal match — both players present
             $roundLegs = $totalRounds === 1 ? $finalLegs : $legs;
 
             KnockoutMatch::create([
                 'tournament_id' => $tournamentId,
-                'bracket_type' => $bracketType,
-                'round' => $totalRounds,
-                'position' => $position,
-                'player1_id' => $p1,
-                'player2_id' => $p2,
-                'legs' => $roundLegs,
-                'start_score' => $startScore,
-                'status' => 'scheduled',
+                'bracket_type'  => $bracketType,
+                'round'         => $totalRounds,
+                'position'      => $position,
+                'player1_id'    => $p1,
+                'player2_id'    => $p2,
+                'legs'          => $roundLegs,
+                'start_score'   => $startScore,
+                'status'        => 'scheduled',
             ]);
             $matchesCreated++;
         }
