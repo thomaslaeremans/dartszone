@@ -1,9 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, UserPlus, Info } from 'lucide-react';
+import { ArrowLeft, UserPlus, Info, GalleryHorizontalEnd, Network } from 'lucide-react';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import TournamentInfo from "./TournamentInfo";
+import VisitorGroups from "./VisitorGroups";
+import VisitorKnockout from "./VisitorKnockout";
 import { tournamentAPI } from '@/services/tournamentService';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
@@ -24,73 +28,63 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
   const { toast } = useToast();
   const { user } = useAuth();
 
-  // Lokale tournament state
   const [localTournament, setLocalTournament] = useState(tournament);
   const [isRegistering, setIsRegistering] = useState(false);
 
   const participants: Participant[] = localTournament.participants || [];
-
-  const isUserRegistered = participants.some(
-    (p) => p.user_id === user?.id
-  );
-
+  const isUserRegistered = participants.some(p => p.user_id === user?.id);
   const isRegistrationOpen =
     localTournament.allow_online_registration &&
     new Date(localTournament.registration_deadline_date + ' ' + localTournament.registration_deadline_time) > new Date();
 
+  const isOngoing = localTournament.status === 'ongoing' || localTournament.status === 'completed';
+
+  const getDefaultTab = () => {
+    if (isOngoing) {
+      if (localTournament.has_group_stage) return 'groups';
+      return 'knockout';
+    }
+    return 'info';
+  };
+
+  const [activeTab, setActiveTab] = useState(getDefaultTab);
+
+  const tabs = [
+    { value: 'info', label: 'Informatie', icon: <Info className="w-3 h-3" /> },
+    ...(isOngoing && localTournament.has_group_stage
+      ? [{ value: 'groups', label: 'Groepsfase', icon: <GalleryHorizontalEnd className="w-3 h-3" /> }]
+      : []),
+    ...(isOngoing
+      ? [{ value: 'knockout', label: 'Knockout', icon: <Network className="w-3 h-3" /> }]
+      : []),
+    ...(isOngoing && localTournament.has_consolation_knockout
+      ? [{ value: 'consolation', label: 'Troost Knockout', icon: <Network className="w-3 h-3" /> }]
+      : []),
+  ];
+
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'upcoming':
-        return <Badge className="bg-blue-500">Aankomend</Badge>;
-      case 'ongoing':
-        return <Badge className="bg-green-500">Bezig</Badge>;
-      case 'completed':
-        return <Badge className="bg-gray-500">Afgelopen</Badge>;
-      case 'cancelled':
-        return <Badge variant="destructive">Geannuleerd</Badge>;
-      default:
-        return <Badge>{status}</Badge>;
+      case 'upcoming':  return <Badge className="bg-blue-500">Aankomend</Badge>;
+      case 'ongoing':   return <Badge className="bg-green-500">Bezig</Badge>;
+      case 'completed': return <Badge className="bg-gray-500">Afgelopen</Badge>;
+      case 'cancelled': return <Badge variant="destructive">Geannuleerd</Badge>;
+      default:          return <Badge>{status}</Badge>;
     }
   };
 
   const handleRegister = async () => {
     if (!user) {
-      toast({
-        title: "Niet ingelogd",
-        description: "Je moet ingelogd zijn om je in te schrijven",
-        variant: "destructive",
-      });
+      toast({ title: "Niet ingelogd", description: "Je moet ingelogd zijn om je in te schrijven", variant: "destructive" });
       navigate('/login');
       return;
     }
-
     setIsRegistering(true);
-
     try {
-      const response = await tournamentAPI.addParticipant(localTournament.id, {
-        user_id: user.id,
-        name: user.name,
-      });
-
-      const createdParticipant = response.participant;
-
-      toast({
-        title: "Inschrijving geslaagd!",
-        description: "Je bent succesvol ingeschreven voor dit toernooi.",
-      });
-
-      // UI direct updaten
-      setLocalTournament((prev: any) => ({
-        ...prev,
-        participants: [...prev.participants, createdParticipant],
-      }));
-
+      const response = await tournamentAPI.addParticipant(localTournament.id, { user_id: user.id, name: user.name });
+      toast({ title: "Inschrijving geslaagd!", description: "Je bent succesvol ingeschreven voor dit toernooi." });
+      setLocalTournament((prev: any) => ({ ...prev, participants: [...prev.participants, response.participant] }));
     } catch (error: any) {
-      toast({
-        title: "Inschrijving mislukt",
-        description: error.response?.data?.message || "Er is iets misgegaan",
-        variant: "destructive",
-      });
+      toast({ title: "Inschrijving mislukt", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
     } finally {
       setIsRegistering(false);
     }
@@ -98,40 +92,25 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
 
   const handleUnregister = async () => {
     if (!user) return;
-
     setIsRegistering(true);
-
     try {
-      const userParticipant = participants.find((p) => p.user_id === user.id);
-
+      const userParticipant = participants.find(p => p.user_id === user.id);
       if (userParticipant) {
         await tournamentAPI.removeParticipant(localTournament.id, userParticipant.id);
-
-        toast({
-          title: "Uitgeschreven!",
-          description: "Je bent uitgeschreven voor dit toernooi.",
-        });
-
-        // UI direct updaten
-        setLocalTournament((prev: any) => ({
-          ...prev,
-          participants: prev.participants.filter((p: Participant) => p.id !== userParticipant.id),
-        }));
+        toast({ title: "Uitgeschreven!", description: "Je bent uitgeschreven voor dit toernooi." });
+        setLocalTournament((prev: any) => ({ ...prev, participants: prev.participants.filter((p: Participant) => p.id !== userParticipant.id) }));
       }
     } catch (error: any) {
-      toast({
-        title: "Uitschrijving mislukt",
-        description: error.response?.data?.message || "Er is iets misgegaan",
-        variant: "destructive",
-      });
+      toast({ title: "Uitschrijving mislukt", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
     } finally {
       setIsRegistering(false);
     }
   };
 
+  const isKnockoutWide = activeTab === 'knockout' || activeTab === 'consolation';
+
   return (
-    <div className="p-6 space-y-6 mx-auto">
-      {/* Header */}
+    <div className={`p-6 space-y-6 mx-auto ${isKnockoutWide ? 'max-w-full' : 'max-w-6xl'}`}>
       <div className="flex justify-between items-center">
         <Button variant="ghost" onClick={() => navigate('/tournaments')}>
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -139,8 +118,7 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
         </Button>
       </div>
 
-      {/* Tournament Info */}
-      <div className='flex justify-between items-center'>
+      <div className="flex justify-between items-start">
         <div>
           <h1 className="text-4xl font-bold mb-2">{localTournament.name}</h1>
           {localTournament.description && (
@@ -150,15 +128,12 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
         {getStatusBadge(localTournament.status)}
       </div>
 
-      {/* Registration Banner */}
       {isRegistrationOpen && (
-        <div className={`flex justify-between items-center p-4 rounded border
-    ${isUserRegistered
-            ? "bg-blue-100 border-blue-700 dark:bg-blue-950"
-            : "bg-green-100 border-green-700 dark:bg-green-950"
-          }
-  `}
-        >
+        <div className={`flex justify-between items-center p-4 rounded border ${
+          isUserRegistered
+            ? 'bg-blue-100 border-blue-700 dark:bg-blue-950'
+            : 'bg-green-100 border-green-700 dark:bg-green-950'
+        }`}>
           <div className="flex flex-col gap-1">
             <h2 className="text-md font-semibold">
               {isUserRegistered ? "Je bent ingeschreven!" : "De inschrijvingen zijn geopend"}
@@ -171,16 +146,11 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
             {!isUserRegistered && (
               <p className="text-sm font-semibold">
                 {new Date(localTournament.registration_deadline_date + ' ' + localTournament.registration_deadline_time).toLocaleString("nl-NL", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
+                  day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
                 })}
               </p>
             )}
           </div>
-
           {isUserRegistered ? (
             <Button onClick={handleUnregister} disabled={isRegistering}>
               {isRegistering ? "Bezig..." : "Uitschrijven"}
@@ -194,18 +164,62 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
         </div>
       )}
 
-      {/* Tabs Section */}
-      <Tabs defaultValue="info" className="w-full">
-        <TabsList>
-          <TabsTrigger value="info" className='gap-2'>
-            <Info className='w-3 h-3' />
-            Informatie
-          </TabsTrigger>
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="hidden md:inline-flex">
+          {tabs.map(tab => (
+            <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+              {tab.icon}
+              {tab.label}
+            </TabsTrigger>
+          ))}
         </TabsList>
+
+        <div className="md:hidden">
+          <Select value={activeTab} onValueChange={setActiveTab}>
+            <SelectTrigger className="w-full">
+              <SelectValue>
+                <div className="flex items-center gap-2">
+                  {tabs.find(t => t.value === activeTab)?.icon}
+                  {tabs.find(t => t.value === activeTab)?.label}
+                </div>
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {tabs.map(tab => (
+                <SelectItem key={tab.value} value={tab.value}>
+                  <div className="flex items-center gap-2">
+                    {tab.icon}
+                    {tab.label}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <Separator className="mt-2" />
 
         <TabsContent value="info">
           <TournamentInfo tournament={localTournament} />
         </TabsContent>
+
+        {isOngoing && localTournament.has_group_stage && (
+          <TabsContent value="groups">
+            <VisitorGroups tournament={localTournament} />
+          </TabsContent>
+        )}
+
+        {isOngoing && (
+          <TabsContent value="knockout">
+            <VisitorKnockout tournament={localTournament} bracketType="main" />
+          </TabsContent>
+        )}
+
+        {isOngoing && localTournament.has_consolation_knockout && (
+          <TabsContent value="consolation">
+            <VisitorKnockout tournament={localTournament} bracketType="consolation" />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
