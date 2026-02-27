@@ -166,7 +166,9 @@ export default function VisitorGroups({ tournament }: VisitorGroupsProps) {
                           <TableCell className="text-center">{s.won}</TableCell>
                           <TableCell className="text-center">{s.lost}</TableCell>
                           <TableCell className="text-center text-sm text-muted-foreground">
-                            {s.legs_for}-{s.legs_against}
+                             <span className={s.legs_diff > 0 ? 'text-green-600' : s.legs_diff < 0 ? 'text-red-600' : ''}>
+                                    {s.legs_diff > 0 ? '+' : ''}{s.legs_diff}
+                                  </span>
                           </TableCell>
                           <TableCell className="text-center font-bold">{s.points}</TableCell>
                         </TableRow>
