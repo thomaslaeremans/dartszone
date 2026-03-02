@@ -264,6 +264,13 @@ export default function Friends() {
                     <Badge className="bg-green-100 text-green-700 border border-green-700 dark:bg-green-950 dark:text-green-500 dark:border-green-500">
                       ● Online
                     </Badge>
+                    
+                  )}
+                   {friend.friend.is_online && (
+                    <Button size="sm" variant="outline" onClick={() => handleChallengeClick(friend)} className="hidden lg:flex items-center">
+                      <Trophy className="h-3 w-3 mr-1" />
+                      Uitdagen
+                    </Button>
                   )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -272,16 +279,17 @@ export default function Friends() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => handleChallengeClick(friend)}>
+                    {friend.friend.is_online && (
+                      <DropdownMenuItem onClick={() => handleChallengeClick(friend)} className="flex items-center lg:hidden">
                         <Trophy className="mr-2 h-4 w-4" />
                         Uitdagen voor game
-                      </DropdownMenuItem>
+                      </DropdownMenuItem>)}
                       <DropdownMenuItem
                         onClick={() => handleRemoveFriend(friend.id)}
                         className="text-destructive"
                       >
                         <UserMinus className="mr-2 h-4 w-4" />
-                        Verwijderen
+                        Vriend verwijderen
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>

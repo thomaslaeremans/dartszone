@@ -278,6 +278,41 @@ class ChallengeController extends Controller
             $formattedLegsHistory[] = $legThrows;
         }
 
+        // Bereken alle stats uit formattedLegsHistory
+        $first9 = [0, 0];
+        $total140s = [0, 0];
+        $highestCheckout = [0, 0];
+
+        for ($playerIdx = 0; $playerIdx < 2; $playerIdx++) {
+            $allThrows = [];
+            foreach ($formattedLegsHistory as $leg) {
+                foreach ($leg as $throw) {
+                    if ($throw['player'] === $playerIdx) {
+                        $allThrows[] = $throw['score'];
+                    }
+                }
+            }
+
+            // First 9
+            $firstThree = array_slice($allThrows, 0, 3);
+            $darts = count($firstThree) * 3;
+            if ($darts > 0) {
+                $first9[$playerIdx] = round((array_sum($firstThree) / $darts) * 3, 2);
+            }
+
+            // 140+
+            $total140s[$playerIdx] = count(array_filter($allThrows, fn($s) => $s >= 140 && $s < 180));
+
+            // Highest checkout (laatste gooi van elke leg die door deze speler gewonnen is)
+            foreach ($formattedLegsHistory as $leg) {
+                if (empty($leg)) continue;
+                $last = end($leg);
+                if ($last['player'] === $playerIdx && $last['score'] > $highestCheckout[$playerIdx]) {
+                    $highestCheckout[$playerIdx] = $last['score'];
+                }
+            }
+        }
+
         // Prepare match data
         $matchData = [
             'settings' => [
@@ -289,14 +324,15 @@ class ChallengeController extends Controller
             ],
             'winner' => $winner,
             'legsWon' => [$matchHistory[0]['legs_won'], $matchHistory[1]['legs_won']],
-            'matchHistory' => $formattedLegsHistory, // ✅ Use formatted
-            'legsHistory' => $formattedLegsHistory,  // ✅ Use formatted
+            'matchHistory' => $formattedLegsHistory,
+            'legsHistory' => $formattedLegsHistory,
             'stats' => [
                 'averages' => [$stats[0]['average'], $stats[1]['average']],
-                'first9' => [0, 0],
+                'first9' => $first9,
                 'dartsThrown' => [$stats[0]['total_throws'] * 3, $stats[1]['total_throws'] * 3],
                 '180s' => [$stats[0]['total_180s'], $stats[1]['total_180s']],
-                '140s' => [0, 0],
+                '140s' => $total140s,
+                'highestCheckout' => $highestCheckout,
             ],
             'players' => [
                 ['userId' => $challenge->challenger_id, 'index' => 0],

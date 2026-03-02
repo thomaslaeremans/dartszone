@@ -27,10 +27,12 @@ class DartsMatchController extends Controller
             ]);
 
             // 2. Spelers + stats opslaan
-            $stats   = $request->input('stats', []);
-            $players = $request->input('players', []);
-            $legsWon = $request->input('legsWon', []);
-            $winner  = $request->input('winner');
+            $stats      = $request->input('stats', []);
+            $players    = $request->input('players', []);
+            $legsWon    = $request->input('legsWon', []);
+            $winner     = $request->input('winner');
+            $legsHistory = $request->input('legsHistory', []);
+            $settings   = $request->input('settings', []);
 
             foreach ($players as $player) {
                 $userId = is_array($player) ? ($player['userId'] ?? null) : null;
@@ -56,7 +58,8 @@ class DartsMatchController extends Controller
                         $stats,
                         $legsWon,
                         $winner,
-                        $request->input('settings')
+                        $settings,
+                        $legsHistory
                     );
                 }
             }
@@ -80,7 +83,7 @@ class DartsMatchController extends Controller
         }
     }
 
-    private function updateUserStats($userId, $playerIndex, $stats, $legsWon, $winner, $settings)
+    private function updateUserStats($userId, $playerIndex, $stats, $legsWon, $winner, $settings, $legsHistory = [])
     {
         $userStats = UserStats::firstOrCreate(
             ['user_id' => $userId],
@@ -114,10 +117,27 @@ class DartsMatchController extends Controller
         $oldAvg = $userStats->average_score;
         $newAvg = $stats['averages'][$playerIndex] ?? 0;
         $totalGames = $userStats->total_games;
-
         $userStats->average_score = (($oldAvg * ($totalGames - 1)) + $newAvg) / $totalGames;
 
-        // TODO: highest_checkout implementeren wanneer checkout data beschikbaar is
+        // Bereken highest checkout uit legs_history
+        // Elke leg is een array van { player, score } entries
+        // De checkout is de laatste gooi van de winnaar (score waarmee de leg op 0 eindigde)
+        $highestCheckout = 0;
+        foreach ($legsHistory as $leg) {
+            if (!is_array($leg) || empty($leg)) continue;
+            $lastThrow = end($leg);
+            if (!is_array($lastThrow)) continue;
+            // Controleer of deze speler de leg gewonnen heeft
+            if (($lastThrow['player'] ?? -1) === $playerIndex) {
+                $checkout = $lastThrow['score'] ?? 0;
+                if ($checkout > $highestCheckout) {
+                    $highestCheckout = $checkout;
+                }
+            }
+        }
+        if ($highestCheckout > $userStats->highest_checkout) {
+            $userStats->highest_checkout = $highestCheckout;
+        }
 
         $userStats->save();
 
@@ -139,7 +159,6 @@ class DartsMatchController extends Controller
                 $query->with('user:id,name');
             }])
             ->orderBy('created_at', 'desc')
-            ->limit(10)
             ->get()
             ->map(function ($match) use ($userId) {
                 // Check of deze user heeft gewonnen

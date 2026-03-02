@@ -49,13 +49,15 @@ console.log('safeLegsHistory:', safeLegsHistory);
     }
 
     function getFirst9(playerIndex: number) {
-        const firstThree = safeHistory
+        // Bouw de volledige match history op uit legsHistory (completed legs)
+        const fullHistory = safeLegsHistory.flatMap((leg: any[]) => leg);
+        const playerThrows = fullHistory
             .filter((h: any) => h.player === playerIndex)
-            .slice(0, 3)
-            .reduce((sum: number, h: any) => sum + h.score, 0);
-
-        if (firstThree === 0) return "0.00";
-        return ((firstThree / 9) * 3).toFixed(2);
+            .slice(0, 3);
+        const total = playerThrows.reduce((sum: number, h: any) => sum + h.score, 0);
+        const darts = playerThrows.length * 3;
+        if (darts === 0) return "0.00";
+        return ((total / darts) * 3).toFixed(2);
     }
 
     function get180s(playerIndex: number) {
@@ -68,6 +70,18 @@ console.log('safeLegsHistory:', safeLegsHistory);
         return safeHistory.filter(
             (h: any) => h.player === playerIndex && h.score >= 140 && h.score < 180
         ).length;
+    }
+
+    function getHighestCheckout(playerIndex: number) {
+        let highest = 0;
+        for (const leg of safeLegsHistory) {
+            if (!Array.isArray(leg) || leg.length === 0) continue;
+            const last = leg[leg.length - 1];
+            if (last?.player === playerIndex && last?.score > highest) {
+                highest = last.score;
+            }
+        }
+        return highest || "–";
     }
 
     function getLegWinner(leg: any[]) {
@@ -170,11 +184,11 @@ console.log('safeLegsHistory:', safeLegsHistory);
                     <p className="font-semibold">{getDartsThrown(1)}</p>
                 </div>
 
-                {/* Checkout (nog niet beschikbaar) */}
+                {/* Checkout */}
                 <div className="grid grid-cols-3 text-center py-1">
-                    <p className="font-semibold">–</p>
+                    <p className="font-semibold">{getHighestCheckout(0)}</p>
                     <p className="text-muted-foreground">Checkout</p>
-                    <p className="font-semibold">–</p>
+                    <p className="font-semibold">{getHighestCheckout(1)}</p>
                 </div>
             </div>
 

@@ -49,13 +49,15 @@ export default function EndGame() {
     }
 
     function getFirst9(playerIndex: number) {
-        const firstThree = safeHistory
+        const playerThrows = safeHistory
             .filter((h: any) => h.player === playerIndex)
-            .slice(0, 3)
-            .reduce((sum: number, h: any) => sum + h.score, 0);
+            .slice(0, 3);
 
-        if (firstThree === 0) return "0.00";
-        return ((firstThree / 9) * 3).toFixed(2);
+        const firstThree = playerThrows.reduce((sum: number, h: any) => sum + h.score, 0);
+        const darts = playerThrows.length * 3;
+
+        if (darts === 0) return "0.00";
+        return ((firstThree / darts) * 3).toFixed(2);
     }
 
     function get180s(playerIndex: number) {
@@ -68,6 +70,18 @@ export default function EndGame() {
         return safeHistory.filter(
             (h: any) => h.player === playerIndex && h.score >= 140 && h.score < 180
         ).length;
+    }
+
+    function getHighestCheckout(playerIndex: number) {
+        let highest = 0;
+        for (const leg of safeLegsHistory) {
+            if (!Array.isArray(leg) || leg.length === 0) continue;
+            const last = leg[leg.length - 1];
+            if (last?.player === playerIndex && last?.score > highest) {
+                highest = last.score;
+            }
+        }
+        return highest || "–";
     }
 
     function getLegWinner(leg: any[]) {
@@ -229,11 +243,11 @@ export default function EndGame() {
                     <p className="font-semibold">{getDartsThrown(1)}</p>
                 </div>
 
-                {/* Checkout (nog niet beschikbaar) */}
+                {/* Checkout */}
                 <div className="grid grid-cols-3 text-center py-1">
-                    <p className="font-semibold">–</p>
+                    <p className="font-semibold">{getHighestCheckout(0)}</p>
                     <p className="text-gray-500">Checkout</p>
-                    <p className="font-semibold">–</p>
+                    <p className="font-semibold">{getHighestCheckout(1)}</p>
                 </div>
             </div>
 

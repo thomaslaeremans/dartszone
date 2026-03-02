@@ -36,11 +36,49 @@ export default function MatchDetail() {
     const settings = match.settings;
     const legsWon = match.legs_won;
     const legsHistory = match.legs_history || [];
+    const matchHistory = match.match_history || [];
 
     function getLegWinner(leg: any[]) {
         if (!leg || leg.length === 0) return "Unknown";
         const last = leg[leg.length - 1];
         return settings.players[last.player];
+    }
+
+    function getFirst9(playerIndex: number) {
+        const fullHistory = legsHistory.length > 0
+            ? legsHistory.flatMap((leg: any[]) => leg)
+            : matchHistory;
+        const playerThrows = fullHistory
+            .filter((h: any) => h.player === playerIndex)
+            .slice(0, 3);
+        const total = playerThrows.reduce((sum: number, h: any) => sum + h.score, 0);
+        const darts = playerThrows.length * 3;
+        if (darts === 0) return "0.00";
+        return ((total / darts) * 3).toFixed(2);
+    }
+
+    function getAverage(playerIndex: number) {
+        const fullHistory = legsHistory.flatMap((leg: any[]) => leg);
+        const throws = fullHistory.filter((h: any) => h.player === playerIndex);
+        const total = throws.reduce((sum: number, h: any) => sum + h.score, 0);
+        const darts = throws.length * 3;
+        if (darts === 0) return "0.00";
+        return ((total / darts) * 3).toFixed(2);
+    }
+
+    function get180s(playerIndex: number) {
+        const fullHistory = legsHistory.flatMap((leg: any[]) => leg);
+        return fullHistory.filter((h: any) => h.player === playerIndex && h.score === 180).length;
+    }
+
+    function get140s(playerIndex: number) {
+        const fullHistory = legsHistory.flatMap((leg: any[]) => leg);
+        return fullHistory.filter((h: any) => h.player === playerIndex && h.score >= 140 && h.score < 180).length;
+    }
+
+    function getDartsThrown(playerIndex: number) {
+        const fullHistory = legsHistory.flatMap((leg: any[]) => leg);
+        return fullHistory.filter((h: any) => h.player === playerIndex).length * 3;
     }
 
     function getLegAverage(leg: any[], playerIndex: number) {
@@ -53,6 +91,18 @@ export default function MatchDetail() {
         if (darts === 0) return "0.00";
 
         return ((totalScored / darts) * 3).toFixed(2);
+    }
+
+    function getHighestCheckout(playerIndex: number) {
+        let highest = 0;
+        for (const leg of legsHistory) {
+            if (!Array.isArray(leg) || leg.length === 0) continue;
+            const last = leg[leg.length - 1];
+            if (last?.player === playerIndex && last?.score > highest) {
+                highest = last.score;
+            }
+        }
+        return highest || "–";
     }
 
     return (
@@ -92,40 +142,42 @@ export default function MatchDetail() {
                     <p className="font-semibold">{legsWon[1]}</p>
                 </div>
 
-                {/* Stats from match.stats */}
-                {match.stats && (
-                    <>
-                        <div className="grid grid-cols-3 text-center py-1">
-                            <p className="font-semibold">{match.stats.averages?.[0]?.toFixed(2) || "0.00"}</p>
-                            <p className="text-gray-500">GEM</p>
-                            <p className="font-semibold">{match.stats.averages?.[1]?.toFixed(2) || "0.00"}</p>
-                        </div>
+                {/* Stats herberekend uit legs_history */}
+                <div className="grid grid-cols-3 text-center py-1">
+                    <p className="font-semibold">{getAverage(0)}</p>
+                    <p className="text-gray-500">GEM</p>
+                    <p className="font-semibold">{getAverage(1)}</p>
+                </div>
 
-                        <div className="grid grid-cols-3 text-center py-1">
-                            <p className="font-semibold">{match.stats.first9?.[0]?.toFixed(2) || "0.00"}</p>
-                            <p className="text-gray-500">Eerste 9</p>
-                            <p className="font-semibold">{match.stats.first9?.[1]?.toFixed(2) || "0.00"}</p>
-                        </div>
+                <div className="grid grid-cols-3 text-center py-1">
+                    <p className="font-semibold">{getFirst9(0)}</p>
+                    <p className="text-gray-500">Eerste 9</p>
+                    <p className="font-semibold">{getFirst9(1)}</p>
+                </div>
 
-                        <div className="grid grid-cols-3 text-center py-1">
-                            <p className="font-semibold">{match.stats["180s"]?.[0] || 0}</p>
-                            <p className="text-gray-500">180's</p>
-                            <p className="font-semibold">{match.stats["180s"]?.[1] || 0}</p>
-                        </div>
+                <div className="grid grid-cols-3 text-center py-1">
+                    <p className="font-semibold">{get180s(0)}</p>
+                    <p className="text-gray-500">180's</p>
+                    <p className="font-semibold">{get180s(1)}</p>
+                </div>
 
-                        <div className="grid grid-cols-3 text-center py-1">
-                            <p className="font-semibold">{match.stats["140s"]?.[0] || 0}</p>
-                            <p className="text-gray-500">140's</p>
-                            <p className="font-semibold">{match.stats["140s"]?.[1] || 0}</p>
-                        </div>
+                <div className="grid grid-cols-3 text-center py-1">
+                    <p className="font-semibold">{get140s(0)}</p>
+                    <p className="text-gray-500">140's</p>
+                    <p className="font-semibold">{get140s(1)}</p>
+                </div>
 
-                        <div className="grid grid-cols-3 text-center py-1">
-                            <p className="font-semibold">{match.stats.dartsThrown?.[0] || 0}</p>
-                            <p className="text-gray-500">Darts</p>
-                            <p className="font-semibold">{match.stats.dartsThrown?.[1] || 0}</p>
-                        </div>
-                    </>
-                )}
+                <div className="grid grid-cols-3 text-center py-1">
+                    <p className="font-semibold">{getDartsThrown(0)}</p>
+                    <p className="text-gray-500">Darts</p>
+                    <p className="font-semibold">{getDartsThrown(1)}</p>
+                </div>
+
+                <div className="grid grid-cols-3 text-center py-1">
+                    <p className="font-semibold">{getHighestCheckout(0)}</p>
+                    <p className="text-gray-500">Checkout</p>
+                    <p className="font-semibold">{getHighestCheckout(1)}</p>
+                </div>
             </div>
 
             {/* LEGS HISTORY */}

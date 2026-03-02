@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { challengeAPI } from '@/services/challengeService';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth } from './AuthContext';
 
 interface Challenge {
   id: number;
@@ -94,32 +94,39 @@ export function ChallengeProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
+  if (!user) return;
 
-    if(!user) return;
+  let cancelled = false;
 
-    const init = async () => {
-      try {
-        const data: ChallengeResponse = await challengeAPI.getAll();
-        const initialChallenges: Challenge[] = data.challenges || [];
-
-        previousChallengesRef.current = initialChallenges;
-        setChallenges(initialChallenges);
-
-        const initialPending = initialChallenges.filter(c => c.status === 'pending');
-
-        if (initialPending.length > 0) {
-          setShowNotification(true);
-        }
-      } catch (error) {
-        console.error('Error initializing challenges:', error);
+  const init = async () => {
+    if (cancelled) return;
+    try {
+      const data: ChallengeResponse = await challengeAPI.getAll();
+      const initialChallenges: Challenge[] = data.challenges || [];
+      previousChallengesRef.current = initialChallenges;
+      setChallenges(initialChallenges);
+      if (initialChallenges.some(c => c.status === 'pending')) {
+        setShowNotification(true);
       }
-    };
+    } catch (error) {
+      console.error('Error initializing challenges:', error);
+    }
+  };
 
-    init();
+  init();
 
-    const interval = setInterval(fetchChallenges, 10000);
-    return () => clearInterval(interval);
-  }, []);
+  const interval = setInterval(() => {
+    if (!cancelled) fetchChallenges();
+  }, 5000);
+
+  return () => {
+    cancelled = true;        // ✅ stopt lopende async calls
+    clearInterval(interval); // ✅ stopt de polling
+    setChallenges([]);        // ✅ reset state bij uitloggen
+    setShowNotification(false);
+    previousChallengesRef.current = [];
+  };
+}, [user]); // ✅ herstart bij login, stopt bij logout
 
   const pendingCount = challenges.filter(c => c.status === 'pending').length;
 
