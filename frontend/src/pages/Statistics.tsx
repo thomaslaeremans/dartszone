@@ -6,7 +6,7 @@ import RecentGames from "./Dashboard/RecentGames";
 import { useAuth } from "@/context/AuthContext";
 import { matchAPI, Match } from "@/services/matchService";
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList, ResponsiveContainer
 } from "recharts";
 
 function StatCard({ title, value, sub, icon }: { title: string; value: string | number; sub?: string; icon: React.ReactNode }) {
@@ -37,7 +37,6 @@ export default function Statistics() {
       .finally(() => setLoadingMatches(false));
   }, []);
 
-  // Bereken extra stats uit match history
   const myMatches = matches.filter(m =>
     m.players?.some(p => p.user_id === user?.id)
   );
@@ -50,7 +49,6 @@ export default function Statistics() {
   );
 
   const total140s = allMyPlayerStats.reduce((sum, p) => sum + (p.score_140s ?? 0), 0);
-
   const best180Match = Math.max(0, ...allMyPlayerStats.map(p => p.score_180s ?? 0));
 
   const avgFirst9 = (() => {
@@ -74,7 +72,6 @@ export default function Statistics() {
     ? Math.max(...allMyPlayerStats.map(p => parseFloat(String(p.average ?? 0))))
     : 0;
 
-  // Alle maanden van het huidige jaar, met gemiddelde 0 als er geen data is
   const currentYear = new Date().getFullYear();
   const allMonths = Array.from({ length: 12 }, (_, i) => {
     const label = new Date(currentYear, i).toLocaleString("nl-BE", { month: "short" });
@@ -82,7 +79,7 @@ export default function Statistics() {
     return { label, key };
   });
 
-  const monthlyDataFallback = (() => {
+  const monthlyData = (() => {
     const map: Record<string, { total: number; count: number }> = {};
     for (const m of matches) {
       const myPlayer = (m.players ?? []).find(p => p.user_id === user?.id)
@@ -105,7 +102,6 @@ export default function Statistics() {
     });
   })();
 
-  // Win streak
   const sorted = [...myMatches].sort((a, b) =>
     new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
@@ -139,32 +135,36 @@ export default function Statistics() {
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Gemiddelde per maand</h2>
             <Card>
               <CardContent className="pt-4 pb-2">
-                {monthlyDataFallback.length === 0 ? (
-                  <div className="flex items-center justify-center h-[220px]">
-                    <p className="text-muted-foreground text-sm">Nog niet genoeg data — speel meer games!</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <BarChart width={700} height={220} data={monthlyDataFallback} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="label" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
-                      <YAxis domain={[0, "auto"]} tick={{ fontSize: 12 }} width={36} axisLine={false} tickLine={false} />
-                      <Bar
+                <ResponsiveContainer width="100%" height={220}>
+                  <BarChart
+                    data={monthlyData}
+                    margin={{ top: 16, right: 4, left: 0, bottom: 0 }}
+                    barCategoryGap="20%"
+                  >
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      interval={0}
+                    />
+                    <YAxis domain={[0, "auto"]} tick={{ fontSize: 10 }} width={28} axisLine={false} tickLine={false} />
+                    <Bar
+                      dataKey="gemiddelde"
+                      fill="#ef4444"
+                      radius={[4, 4, 0, 0]}
+                      isAnimationActive={false}
+                    >
+                      <LabelList
                         dataKey="gemiddelde"
-                        fill="#ef4444"
-                        radius={[4, 4, 0, 0]}
-                        isAnimationActive={false}
-                      >
-                        <LabelList
-                          dataKey="gemiddelde"
-                          position="insideTop"
-                          style={{ fill: "white", fontSize: 11, fontWeight: 600 }}
-                          formatter={(val: any) => val > 0 ? val : ""}
-                        />
-                      </Bar>
-                    </BarChart>
-                  </div>
-                )}
+                        position="top"
+                        style={{ fill: "currentColor", fontSize: 9, fontWeight: 600 }}
+                        formatter={(val: any) => val > 0 ? val : ""}
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               </CardContent>
             </Card>
           </div>
@@ -173,28 +173,10 @@ export default function Statistics() {
           <div>
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Algemeen</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard
-                title="Gespeelde games"
-                value={stats?.total_games ?? 0}
-                icon={<Target className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Gewonnen"
-                value={totalWins}
-                sub={`${totalLosses} verloren`}
-                icon={<TrendingUp className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Winstpercentage"
-                value={`${Number(stats?.win_percentage ?? 0).toFixed(1)}%`}
-                icon={<BarChart2 className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Huidige reeks"
-                value={currentStreak}
-                sub={currentStreak > 0 ? "overwinningen op rij" : "geen actieve reeks"}
-                icon={<TrendingUp className="h-4 w-4" />}
-              />
+              <StatCard title="Gespeelde games" value={stats?.total_games ?? 0} icon={<Target className="h-4 w-4" />} />
+              <StatCard title="Gewonnen" value={totalWins} sub={`${totalLosses} verloren`} icon={<TrendingUp className="h-4 w-4" />} />
+              <StatCard title="Winstpercentage" value={`${Number(stats?.win_percentage ?? 0).toFixed(1)}%`} icon={<BarChart2 className="h-4 w-4" />} />
+              <StatCard title="Huidige reeks" value={currentStreak} sub={currentStreak > 0 ? "overwinningen op rij" : "geen actieve reeks"} icon={<TrendingUp className="h-4 w-4" />} />
             </div>
           </div>
 
@@ -202,29 +184,10 @@ export default function Statistics() {
           <div>
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Scoring</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard
-                title="3-dart gemiddelde"
-                value={Number(stats?.average_score ?? 0).toFixed(2)}
-                sub="over alle games"
-                icon={<Target className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Best gemiddelde"
-                value={bestAvg.toFixed(2)}
-                sub="in één game"
-                icon={<Target className="h-4 w-4" />}
-              />
-              <StatCard
-                title="First 9 avg"
-                value={avgFirst9.toFixed(2)}
-                sub="gemiddeld over games"
-                icon={<BarChart2 className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Darts gegooid"
-                value={stats?.total_darts_thrown ?? 0}
-                icon={<Target className="h-4 w-4" />}
-              />
+              <StatCard title="3-dart gemiddelde" value={Number(stats?.average_score ?? 0).toFixed(2)} sub="over alle games" icon={<Target className="h-4 w-4" />} />
+              <StatCard title="Best gemiddelde" value={bestAvg.toFixed(2)} sub="in één game" icon={<Target className="h-4 w-4" />} />
+              <StatCard title="First 9 avg" value={avgFirst9.toFixed(2)} sub="gemiddeld over games" icon={<BarChart2 className="h-4 w-4" />} />
+              <StatCard title="Darts gegooid" value={stats?.total_darts_thrown ?? 0} icon={<Target className="h-4 w-4" />} />
             </div>
           </div>
 
@@ -232,27 +195,10 @@ export default function Statistics() {
           <div>
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Hoge scores</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <StatCard
-                title="Totaal 180's"
-                value={stats?.total_180s ?? 0}
-                icon={<Target className="h-4 w-4" />}
-              />
-              <StatCard
-                title="180's in één game"
-                value={best180Match}
-                sub="beste prestatie"
-                icon={<Target className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Totaal 140+"
-                value={total140s}
-                icon={<BarChart2 className="h-4 w-4" />}
-              />
-              <StatCard
-                title="Highest checkout"
-                value={stats?.highest_checkout ?? 0}
-                icon={<TrendingUp className="h-4 w-4" />}
-              />
+              <StatCard title="Totaal 180's" value={stats?.total_180s ?? 0} icon={<Target className="h-4 w-4" />} />
+              <StatCard title="180's in één game" value={best180Match} sub="beste prestatie" icon={<Target className="h-4 w-4" />} />
+              <StatCard title="Totaal 140+" value={total140s} icon={<BarChart2 className="h-4 w-4" />} />
+              <StatCard title="Highest checkout" value={stats?.highest_checkout ?? 0} icon={<TrendingUp className="h-4 w-4" />} />
             </div>
           </div>
 
