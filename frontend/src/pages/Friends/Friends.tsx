@@ -13,6 +13,7 @@ import ChallengeModal from "./Challengemodal";
 interface User {
   id: number;
   name: string;
+  discriminator: string;
   email: string;
   avatar?: string;
   is_online?: boolean;
@@ -179,7 +180,7 @@ export default function Friends() {
                     </Avatar>
                     <div>
                       <p className="font-medium">{user.name}</p>
-                      <p className="text-sm text-muted-foreground">{user.email}</p>
+                      <p className="text-sm text-muted-foreground"># {user.discriminator}</p>
                     </div>
                   </div>
                   <Button size="sm" onClick={() => handleAddFriend(user.id)}>
@@ -253,19 +254,16 @@ export default function Friends() {
                     )}
                   </div>
                   <div>
+                    <div className="flex items-center">
                     <p className="font-medium">{friend.friend.name}</p>
+                    <Badge variant="outline" className="ml-2"># {friend.friend.discriminator}</Badge>
+                    </div>
                     <p className="text-sm text-muted-foreground">
                       Gem: {friend.friend.stats?.average_score ?? '0'}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {friend.friend.is_online && (
-                    <Badge className="bg-green-100 text-green-700 border border-green-700 dark:bg-green-950 dark:text-green-500 dark:border-green-500">
-                      ● Online
-                    </Badge>
-                    
-                  )}
                    {friend.friend.is_online && (
                     <Button size="sm" variant="outline" onClick={() => handleChallengeClick(friend)} className="hidden lg:flex items-center">
                       <Trophy className="h-3 w-3 mr-1" />

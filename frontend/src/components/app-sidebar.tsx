@@ -23,6 +23,7 @@ import {
     SidebarFooter,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import logo from "@/assets/logo.png";
 import logoWhite from "@/assets/Logo-white.png";
 import icon from "@/assets/icon.png";
@@ -162,9 +163,9 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter className="mb-4">
-                <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+                <SidebarMenu className="group-data-[collapsible=icon]:items-center gap-2">
                     <SidebarMenuItem>
-                        <SidebarMenuButton tooltip={user?.name ?? ""} className="h-auto py-1.5 group-data-[collapsible=icon]:!pl-1">
+                        <SidebarMenuButton tooltip={user?.name ?? ""} className="h-auto py-1.5 group-data-[collapsible=icon]:!pl-1 items-start">
                             <Avatar className="shrink-0 w-6 h-6">
                                 <AvatarImage
                                     src={`http://localhost:8000/storage/${user?.avatar}`}
@@ -174,11 +175,9 @@ export function AppSidebar() {
                                     {user?.name?.charAt(0).toUpperCase()}
                                 </AvatarFallback>
                             </Avatar>
-                            <div className="flex-1 min-w-0">
+                            <div className="flex flex-col w-full gap-2 min-w-0">
                                 <p className="font-medium truncate">{user?.name}</p>
-                                <p className="text-xs text-muted-foreground truncate">
-                                    {user?.email}
-                                </p>
+                                <Badge variant="outline" className="w-fit"># {user?.discriminator}</Badge>
                             </div>
                         </SidebarMenuButton>
                     </SidebarMenuItem>

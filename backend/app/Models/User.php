@@ -24,6 +24,7 @@ class User extends Authenticatable
         'password',
         'avatar',
         'last_seen_at',
+        'discriminator',
     ];
 
     /**
@@ -83,5 +84,14 @@ class User extends Authenticatable
     public function profile()
     {
         return $this->hasOne(UserProfile::class);
+    }
+
+    public static function generateDiscriminator()
+    {
+        do {
+            $code = str_pad(rand(0, 9999), 4, '0', STR_PAD_LEFT);
+        } while (self::where('discriminator', $code)->exists());
+
+        return $code;
     }
 }

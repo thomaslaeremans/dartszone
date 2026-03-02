@@ -27,7 +27,7 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <div
-        className="profile-banner mx-1 p-8 bg-gradient-to-br from-red-800 via-red-600 to-red-500"
+        className="profile-banner mx-1 p-8 bg-gradient-to-br from-red-800 via-red-600 to-red-500 rounded-b-lg"
         style={{
           "--avatar-size": "6rem",
           boxShadow: "inset 0 0 40px rgba(0,0,0,0.25)"

@@ -35,7 +35,7 @@ class UserController extends Controller
             $users = User::where('name', 'like', "%{$query}%")
                 ->orWhere('email', 'like', "%{$query}%")
                 ->limit(10)
-                ->get(['id', 'name', 'email', 'avatar']);
+                ->get(['id', 'name', 'email', 'avatar', 'discriminator']);
 
             Log::info('Search results', ['count' => $users->count()]);
 

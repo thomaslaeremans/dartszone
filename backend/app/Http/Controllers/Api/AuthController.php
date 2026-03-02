@@ -27,6 +27,7 @@ class AuthController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'discriminator' => User::generateDiscriminator(),
         ]);
 
         // Create default stats for new user

@@ -30,6 +30,7 @@ export interface User {
   updated_at: string;
   stats?: UserStats; // ✅ Correct
   profile?: UserProfile;
+  discriminator?: string; // ✅ Toegevoegd voor Discord discriminator
 }
 
 export interface RegisterData {
