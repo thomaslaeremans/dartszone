@@ -11,6 +11,8 @@ export default function Dartboard() {
     const settings = state as GameSettings;
 
     const orientation = useOrientation();
+        console.log("orientation:", orientation, window.innerWidth, window.innerHeight);
+
 
     // -----------------------------
     // 🎯 GAME STATE
