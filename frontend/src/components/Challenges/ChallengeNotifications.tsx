@@ -163,7 +163,7 @@ export default function ChallengeNotifications({ open, onClose }: ChallengeNotif
                     <div className="p-4 border rounded-lg space-y-3">
                       <div className="flex items-center gap-3">
                         <Avatar>
-                          <AvatarImage src={`http://localhost:8000/storage/${challenge.challenger.avatar}`} />
+                          <AvatarImage src={`${import.meta.env.VITE_API_URL}/storage/${challenge.challenger.avatar}`} />
                           <AvatarFallback>{challenge.challenger.name.charAt(0).toUpperCase()}</AvatarFallback>
                         </Avatar>
                         <div className="flex-1">

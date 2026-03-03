@@ -168,7 +168,7 @@ export function AppSidebar() {
                         <SidebarMenuButton tooltip={user?.name ?? ""} className="h-auto py-1.5 group-data-[collapsible=icon]:!pl-1 items-start">
                             <Avatar className="shrink-0 w-6 h-6">
                                 <AvatarImage
-                                    src={`http://localhost:8000/storage/${user?.avatar}`}
+                                    src={`${import.meta.env.VITE_API_URL}/storage/${user?.avatar}`}
                                     alt="User Avatar"
                                 />
                                 <AvatarFallback>
