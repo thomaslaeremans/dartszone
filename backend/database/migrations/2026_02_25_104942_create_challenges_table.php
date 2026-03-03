@@ -15,8 +15,12 @@ return new class extends Migration
             $table->integer('start_score')->default(501);
             $table->integer('best_of')->default(3);
             $table->enum('status', ['pending', 'accepted', 'declined', 'cancelled', 'completed'])->default('pending');
-            $table->foreignId('match_id')->nullable()->constrained('darts_matches')->onDelete('set null');
+            $table->unsignedBigInteger('match_id')->nullable();
             $table->timestamps();
+        });
+
+        Schema::table('challenges', function (Blueprint $table) {
+            $table->foreign('match_id')->references('id')->on('darts_matches')->onDelete('set null');
         });
     }
 
