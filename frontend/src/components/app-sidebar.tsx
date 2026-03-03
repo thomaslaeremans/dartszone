@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import logo from "@/assets/logo.png";
+import logo from "@/assets/Logo.png";
 import logoWhite from "@/assets/Logo-white.png";
 import icon from "@/assets/icon.png";
 import { useAuth } from "@/context/AuthContext";
