@@ -15,7 +15,7 @@ type LandscapeProps = {
     setHistory: React.Dispatch<React.SetStateAction<{ player: number; score: number }[]>>;
     legsWon: number[];
     setLegsWon: React.Dispatch<React.SetStateAction<number[]>>;
-    onThrow?: (score: number) => void;
+    onThrow?: (score: number, dartsUsed?: number) => void;
     disabled?: boolean;
 };
 
@@ -43,6 +43,32 @@ export default function LandscapeView({
     const [inputError, setInputError] = useState(false);
     const [legsHistory, setLegsHistory] = useState<any[]>([]);
     const [matchHistory, setMatchHistory] = useState<any[]>([]);
+
+    // Checkout modal state
+    const [checkoutPending, setCheckoutPending] = useState<{
+        score: number;
+        isQuickScore: boolean;
+    } | null>(null);
+
+    // Alle scores die je met 1 pijl kunt gooien
+    const throwableScores = new Set<number>([
+        1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,
+        21,22,24,25,26,27,28,30,32,33,34,36,38,39,40,
+        42,45,48,50,51,54,57,60,
+    ]);
+
+    function canFinishIn1(score: number): boolean {
+        return (score >= 2 && score <= 40 && score % 2 === 0) || score === 50;
+    }
+
+    function canFinishIn2(score: number): boolean {
+        if (canFinishIn1(score)) return true;
+        for (const x of throwableScores) {
+            const rest = score - x;
+            if (rest >= 2 && canFinishIn1(rest)) return true;
+        }
+        return false;
+    }
 
     const isChallengeMode = !!onThrow;
 
@@ -86,6 +112,47 @@ export default function LandscapeView({
         setInput(input.slice(0, -1));
     }
 
+    function finishLeg(score: number, dartsUsed: number) {
+        const throwEntry = { player: currentPlayer, score };
+        const updatedHistory = [...history, throwEntry];
+        setHistory(updatedHistory);
+        setMatchHistory(prev => [...prev, throwEntry]);
+
+        const updatedScores = [...scores];
+        updatedScores[currentPlayer] = 0;
+        setScores(updatedScores);
+
+        const updatedLegs = [...legsWon];
+        updatedLegs[currentPlayer]++;
+        setLegsWon(updatedLegs);
+
+        const newLegsHistory = [...legsHistory, updatedHistory];
+        setLegsHistory(newLegsHistory);
+
+        const newMatchHistory = [...matchHistory, throwEntry];
+        setMatchHistory(newMatchHistory);
+
+        if (updatedLegs[currentPlayer] >= legsToWin) {
+            navigate("/endgame", {
+                state: {
+                    winner: settings.players[currentPlayer],
+                    settings,
+                    legsWon: updatedLegs,
+                    scores: updatedScores,
+                    history: newMatchHistory,
+                    legsHistory: newLegsHistory,
+                    checkoutDarts: dartsUsed,
+                },
+            });
+            return;
+        }
+
+        setScores([Number(settings.startScore), Number(settings.startScore)]);
+        setHistory([]);
+        setInput("");
+        setCurrentPlayer(0);
+    }
+
     function handleSubmit() {
         if (editing !== null) {
             if (input === "") return;
@@ -110,17 +177,25 @@ export default function LandscapeView({
             return;
         }
 
-        if (isChallengeMode) {
-            onThrow!(score);
-            setInput("");
-            return;
-        }
-
         const newScore = scores[currentPlayer] - score;
 
         if (newScore < 0 || newScore === 1) {
             setInput("");
-            setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+            if (!isChallengeMode) setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+            else onThrow!(score);
+            return;
+        }
+
+        // Checkout! Toon modal voor aantal pijlen (zowel quick game als challenge)
+        if (newScore === 0) {
+            setInput("");
+            setCheckoutPending({ score, isQuickScore: false });
+            return;
+        }
+
+        if (isChallengeMode) {
+            onThrow!(score);
+            setInput("");
             return;
         }
 
@@ -133,40 +208,20 @@ export default function LandscapeView({
         updatedScores[currentPlayer] = newScore;
         setScores(updatedScores);
 
-        if (newScore === 0) {
-            const updatedLegs = [...legsWon];
-            updatedLegs[currentPlayer]++;
-            setLegsWon(updatedLegs);
-
-            const newLegsHistory = [...legsHistory, updatedHistory];
-            setLegsHistory(newLegsHistory);
-
-            const newMatchHistory = [...matchHistory, throwEntry];
-            setMatchHistory(newMatchHistory);
-
-            if (updatedLegs[currentPlayer] >= legsToWin) {
-                navigate("/endgame", {
-                    state: {
-                        winner: settings.players[currentPlayer],
-                        settings,
-                        legsWon: updatedLegs,
-                        scores: updatedScores,
-                        history: newMatchHistory,
-                        legsHistory: newLegsHistory,
-                    },
-                });
-                return;
-            }
-
-            setScores([Number(settings.startScore), Number(settings.startScore)]);
-            setHistory([]);
-            setInput("");
-            setCurrentPlayer(0);
-            return;
-        }
-
         setCurrentPlayer((currentPlayer + 1) % settings.players.length);
         setInput("");
+    }
+
+    function handleCheckoutConfirm(dartsUsed: number) {
+        if (!checkoutPending) return;
+        const { score } = checkoutPending;
+        setCheckoutPending(null);
+        if (isChallengeMode) {
+            onThrow!(score, dartsUsed);
+            setInput("");
+            return;
+        }
+        finishLeg(score, dartsUsed);
     }
 
     function handleQuickScore(score: number) {
@@ -179,8 +234,14 @@ export default function LandscapeView({
 
         if (isChallengeMode) {
             setTimeout(() => {
-                onThrow!(score);
-                setInput("");
+                const newScoreCheck = scores[currentPlayer] - score;
+                if (newScoreCheck === 0) {
+                    setInput("");
+                    setCheckoutPending({ score, isQuickScore: true });
+                } else {
+                    onThrow!(score);
+                    setInput("");
+                }
             }, 500);
             return;
         }
@@ -195,6 +256,15 @@ export default function LandscapeView({
             return;
         }
 
+        // Checkout via quick score
+        if (newScore === 0) {
+            setTimeout(() => {
+                setInput("");
+                setCheckoutPending({ score, isQuickScore: true });
+            }, 500);
+            return;
+        }
+
         const updatedScores = [...scores];
         updatedScores[currentPlayer] = newScore;
         setScores(updatedScores);
@@ -205,35 +275,6 @@ export default function LandscapeView({
 
         const updatedMatchHistory = [...matchHistory, throwEntry];
         setMatchHistory(updatedMatchHistory);
-
-        if (newScore === 0) {
-            const updatedLegs = [...legsWon];
-            updatedLegs[currentPlayer]++;
-            setLegsWon(updatedLegs);
-
-            const updatedLegsHistory = [...legsHistory, updatedHistory];
-            setLegsHistory(updatedLegsHistory);
-
-            if (updatedLegs[currentPlayer] >= legsToWin) {
-                navigate("/endgame", {
-                    state: {
-                        winner: settings.players[currentPlayer],
-                        settings,
-                        legsWon: updatedLegs,
-                        scores: updatedScores,
-                        history: updatedMatchHistory,
-                        legsHistory: updatedLegsHistory,
-                    },
-                });
-                return;
-            }
-
-            setScores([Number(settings.startScore), Number(settings.startScore)]);
-            setHistory([]);
-            setInput("");
-            setCurrentPlayer(0);
-            return;
-        }
 
         setTimeout(() => {
             setCurrentPlayer((currentPlayer + 1) % settings.players.length);
@@ -277,8 +318,43 @@ export default function LandscapeView({
 
     return (
         <div className="flex flex-row w-full h-full p-4 gap-6">
+
+            {/* CHECKOUT MODAL */}
+            {checkoutPending && (
+                <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                    <div className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center">
+                        <div className="text-5xl mb-4">🎯</div>
+                        <h2 className="text-2xl font-bold mb-2">Uitgegooid!</h2>
+                        <p className="text-muted-foreground mb-6">
+                            Met hoeveel pijlen heb je uitgesmeten?
+                        </p>
+                        <div className="flex gap-3 justify-center">
+                            {[1, 2, 3].map((n) => {
+                                const disabled =
+                                    (n === 1 && !canFinishIn1(checkoutPending.score)) ||
+                                    (n === 2 && !canFinishIn2(checkoutPending.score));
+                                return (
+                                    <button
+                                        key={n}
+                                        onClick={() => !disabled && handleCheckoutConfirm(n)}
+                                        disabled={disabled}
+                                        className={`w-20 h-20 rounded-xl text-3xl font-bold transition-all ${
+                                            disabled
+                                                ? "bg-muted text-muted-foreground opacity-40 cursor-not-allowed"
+                                                : "bg-primary text-primary-foreground hover:opacity-90 active:scale-95"
+                                        }`}
+                                    >
+                                        {n}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <div className="flex flex-col w-2/3 justify-between h-[calc(100vh-6rem)] relative">
-                {input && !editing && (
+                {input && !editing && !checkoutPending && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg">
                         <div
                             className={`text-[20rem] font-bold font-mono ${inputError ? "text-red-500" : "text-white"}`}

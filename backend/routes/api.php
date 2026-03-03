@@ -12,6 +12,9 @@ use App\Http\Controllers\Api\ChallengeController;
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::get('/health', function () {
+    return response()->json(['status' => 'ok']);
+});
 
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {

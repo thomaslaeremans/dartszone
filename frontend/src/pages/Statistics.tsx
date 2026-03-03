@@ -158,8 +158,8 @@ export default function Statistics() {
                     >
                       <LabelList
                         dataKey="gemiddelde"
+                        className="text-sm font-medium fill-white"
                         position="top"
-                        style={{ fill: "currentColor", fontSize: 9, fontWeight: 600 }}
                         formatter={(val: any) => val > 0 ? val : ""}
                       />
                     </Bar>

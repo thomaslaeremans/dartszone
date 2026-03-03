@@ -5,10 +5,13 @@ import { Outlet, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 import { useChallenges } from "@/context/ChallengeContext";
 import ChallengeNotifications from "@/components/Challenges/ChallengeNotifications";
+import { Badge } from "@/components/ui/badge";
+import { useBackendStatus } from "@/hooks/useBackendStatus";
 
 export default function DashboardLayout() {
   const { pathname } = useLocation();
   const { showNotification, setShowNotification } = useChallenges();
+  const backendOnline = useBackendStatus();
 
   // Voeg hier alle routes toe waar GEEN footer mag komen
   const hideFooter =
@@ -28,6 +31,12 @@ export default function DashboardLayout() {
           <header className="sticky top-0 z-10 px-4 h-16 flex items-center justify-between border-b border-sidebar bg-background/80 backdrop-blur mt-3 mx-3">
             <div className="flex items-center gap-4">
               <SidebarTrigger />
+              {backendOnline ? (
+      <Badge className="bg-green-100 border border-green-700 text-green-700 dark:bg-green-950 dark:border-green-500 dark:text-green-500">Online</Badge>
+    ) : (
+      <Badge variant="destructive" className="bg-red-100 border border-red-600 text-red-600 dark:bg-red-950">DartsZone Offline</Badge>
+    )}
+
             </div>
             <ModeToggle />
           </header>
