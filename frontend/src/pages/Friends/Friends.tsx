@@ -175,7 +175,7 @@ export default function Friends() {
                 <div key={user.id} className="flex items-center justify-between p-3 border rounded-lg">
                   <div className="flex items-center gap-3">
                     <Avatar>
-                      <AvatarImage src={`${import.meta.env.VITE_API_URL}/storage/${user.avatar}`} />
+                      <AvatarImage src={user.avatar ?? undefined} />
                       <AvatarFallback>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div>
@@ -206,7 +206,7 @@ export default function Friends() {
                 <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
                   <div className="flex items-center gap-3">
                     <Avatar>
-                      <AvatarImage src={`${import.meta.env.VITE_API_URL}/storage/${friend.friend.avatar}`} />
+                      <AvatarImage src={friend.friend.avatar ?? undefined} />
                       <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div>
@@ -246,7 +246,7 @@ export default function Friends() {
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <Avatar>
-                      <AvatarImage src={`${import.meta.env.VITE_API_URL}/storage/${friend.friend.avatar}`} />
+                      <AvatarImage src={friend.friend.avatar ?? undefined} />
                       <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     {friend.friend.is_online && (
@@ -255,8 +255,8 @@ export default function Friends() {
                   </div>
                   <div>
                     <div className="flex items-center">
-                    <p className="font-medium">{friend.friend.name}</p>
-                    <Badge variant="outline" className="ml-2"># {friend.friend.discriminator}</Badge>
+                      <p className="font-medium">{friend.friend.name}</p>
+                      <Badge variant="outline" className="ml-2"># {friend.friend.discriminator}</Badge>
                     </div>
                     <p className="text-sm text-muted-foreground">
                       Gem: {friend.friend.stats?.average_score ?? '0'}
@@ -264,7 +264,7 @@ export default function Friends() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                   {friend.friend.is_online && (
+                  {friend.friend.is_online && (
                     <Button size="sm" variant="outline" onClick={() => handleChallengeClick(friend)} className="hidden lg:flex items-center">
                       <Trophy className="h-3 w-3 mr-1" />
                       Uitdagen
@@ -277,11 +277,12 @@ export default function Friends() {
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                    {friend.friend.is_online && (
-                      <DropdownMenuItem onClick={() => handleChallengeClick(friend)} className="flex items-center lg:hidden">
-                        <Trophy className="mr-2 h-4 w-4" />
-                        Uitdagen voor game
-                      </DropdownMenuItem>)}
+                      {friend.friend.is_online && (
+                        <DropdownMenuItem onClick={() => handleChallengeClick(friend)} className="flex items-center lg:hidden">
+                          <Trophy className="mr-2 h-4 w-4" />
+                          Uitdagen voor game
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem
                         onClick={() => handleRemoveFriend(friend.id)}
                         className="text-destructive"

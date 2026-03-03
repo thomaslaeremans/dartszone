@@ -50,13 +50,9 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
           <div className="flex items-center gap-4">
             <Avatar className="h-24 w-24">
               <AvatarImage
-                src={
-                  activeUser?.avatar
-                    ? `${import.meta.env.VITE_API_URL}/storage/${activeUser.avatar}`
-                    : undefined
-                }
-                alt={activeUser?.name}
-              />
+    src={activeUser?.avatar ?? undefined}
+    alt={activeUser?.name}
+/>
               <AvatarFallback className="text-xl">
                 {activeUser?.name?.charAt(0).toUpperCase()}
               </AvatarFallback>

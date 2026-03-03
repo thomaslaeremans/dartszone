@@ -213,7 +213,7 @@ export default function EditProfile() {
               <div className="min-w-20 h-20 rounded-full overflow-hidden flex items-center justify-center bg-muted">
                 {user?.avatar ? (
                   <img
-                    src={`${import.meta.env.VITE_API_URL}/storage/${user.avatar}`}
+                    src={user?.avatar ?? undefined}
                     alt="Avatar"
                     className="w-full h-full object-cover"
                   />

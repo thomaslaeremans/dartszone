@@ -8,7 +8,8 @@ use App\Models\UserStats;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Facades\Storage;
+use Cloudinary\Cloudinary;
+use Cloudinary\Configuration\Configuration;
 
 class AuthController extends Controller
 {
@@ -169,25 +170,30 @@ class AuthController extends Controller
 
         $user = $request->user();
 
-        // Delete old avatar if exists
-        if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
-            Storage::disk('public')->delete($user->avatar);
-        }
+        $cloudinary = new \Cloudinary\Cloudinary(
+            sprintf(
+                'cloudinary://%s:%s@%s',
+                env('CLOUDINARY_API_KEY'),
+                env('CLOUDINARY_API_SECRET'),
+                env('CLOUDINARY_CLOUD_NAME')
+            )
+        );
 
-        // Store new avatar
-        $path = $request->file('avatar')->store('avatars', 'public');
+        $cloudinary->configuration->api->clientConfig = ['verify' => false];
 
-        // Save new avatar path
-        $user->avatar = $path;
+        $result = $cloudinary->uploadApi()->upload(
+            $request->file('avatar')->getRealPath(),
+            ['folder' => 'avatars']
+        );
+
+        $user->avatar = $result['secure_url'];
         $user->save();
 
-        // Reload user with relations
         $user->load('stats', 'profile');
 
         return response()->json([
             'message' => 'Avatar bijgewerkt',
             'user' => $user,
-            'avatar_url' => Storage::url($path)
         ]);
     }
 }
