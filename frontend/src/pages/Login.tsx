@@ -11,8 +11,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 
-import logo from "@/assets/logo.png";
-import logoWhite from "@/assets/logo-white.png";
+import logo from "@/assets/Logo.png";
+import logoWhite from "@/assets/Logo-white.png";
 import background from "@/assets/splashscreen.jpg";
 
 const loginSchema = z.object({

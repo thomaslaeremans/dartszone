@@ -16,8 +16,8 @@ import {
   FormControl,
   FormMessage,
 } from "@/components/ui/form";
-import logo from "@/assets/logo.png";
-import logoWhite from "@/assets/logo-white.png";
+import logo from "@/assets/Logo.png";
+import logoWhite from "@/assets/Logo-white.png";
 import background from "@/assets/images-optimized/splashscreen.jpg";
 
 import { useForm } from "react-hook-form";
