@@ -175,7 +175,7 @@ export default function Friends() {
                 <div key={user.id} className="flex items-center justify-between p-3 border rounded-lg">
                   <div className="flex items-center gap-3">
                     <Avatar>
-                      <AvatarImage src={`http://localhost:8000/storage/${user.avatar}`} />
+                      <AvatarImage src={`${import.meta.env.VITE_API_URL}/storage/${user.avatar}`} />
                       <AvatarFallback>{user.name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div>
@@ -206,7 +206,7 @@ export default function Friends() {
                 <div key={friend.id} className="flex items-center justify-between p-3 border rounded-lg bg-muted/50">
                   <div className="flex items-center gap-3">
                     <Avatar>
-                      <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
+                      <AvatarImage src={`${import.meta.env.VITE_API_URL}/storage/${friend.friend.avatar}`} />
                       <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div>
@@ -246,7 +246,7 @@ export default function Friends() {
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <Avatar>
-                      <AvatarImage src={`http://localhost:8000/storage/${friend.friend.avatar}`} />
+                      <AvatarImage src={`${import.meta.env.VITE_API_URL}/storage/${friend.friend.avatar}`} />
                       <AvatarFallback>{friend.friend.name.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                     {friend.friend.is_online && (

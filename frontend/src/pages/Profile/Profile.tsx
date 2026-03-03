@@ -51,10 +51,10 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
             <Avatar className="h-24 w-24">
               <AvatarImage
                 src={
-                  activeUser?.avatar
-                    ? `http://localhost:8000/storage/${activeUser.avatar}`
-                    : undefined
-                }
+  activeUser?.avatar
+    ? `${import.meta.env.VITE_API_URL}/storage/${activeUser.avatar}`
+    : undefined
+}
                 alt={activeUser?.name}
               />
               <AvatarFallback className="text-xl">
