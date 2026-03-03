@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Goal } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { friendAPI } from '@/services/friendService';
+import { useState, useEffect } from 'react';
 
 const countryToISO: Record<string, string> = {
   België: "be",
@@ -23,6 +25,15 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
 
   const activeUser = userOverride ?? user;
   const isOwnProfile = !userOverride; // alleen eigen profiel heeft edit button
+  const [friendCount, setFriendCount] = useState<number>(0);
+
+  useEffect(() => {
+  if (!isOwnProfile) return;
+  friendAPI.getAll().then((data) => {
+    const accepted = (data.friends || []).filter((f: any) => f.status === "accepted");
+    setFriendCount(accepted.length);
+  }).catch(() => {});
+}, [isOwnProfile]);
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -92,7 +103,7 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
           <CardContent className="flex flex-row items-center justify-between pb-8">
             <div className="text-6xl font-bold font-bebas w-full text-center text-foreground">{activeUser?.stats?.total_180s || 0}</div>
             <div className="text-6xl font-bold font-bebas w-full text-center text-foreground">{activeUser?.stats?.total_darts_thrown || 0}</div>
-            <div className="text-6xl font-bold font-bebas w-full text-center text-foreground">20</div>
+            <div className="text-6xl font-bold font-bebas w-full text-center text-foreground">{friendCount}</div>
           </CardContent>
         </Card>
 
