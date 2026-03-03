@@ -28,12 +28,12 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
   const [friendCount, setFriendCount] = useState<number>(0);
 
   useEffect(() => {
-  if (!isOwnProfile) return;
-  friendAPI.getAll().then((data) => {
-    const accepted = (data.friends || []).filter((f: any) => f.status === "accepted");
-    setFriendCount(accepted.length);
-  }).catch(() => {});
-}, [isOwnProfile]);
+    if (!isOwnProfile) return;
+    friendAPI.getAll().then((data) => {
+      const accepted = (data.friends || []).filter((f: any) => f.status === "accepted");
+      setFriendCount(accepted.length);
+    }).catch(() => { });
+  }, [isOwnProfile]);
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -51,10 +51,10 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
             <Avatar className="h-24 w-24">
               <AvatarImage
                 src={
-  activeUser?.avatar
-    ? `${import.meta.env.VITE_API_URL}/storage/${activeUser.avatar}`
-    : undefined
-}
+                  activeUser?.avatar
+                    ? `${import.meta.env.VITE_API_URL}/storage/${activeUser.avatar}`
+                    : undefined
+                }
                 alt={activeUser?.name}
               />
               <AvatarFallback className="text-xl">
@@ -64,15 +64,15 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
 
             <div>
               <div className='flex gap-2 items-start'>
-              <h1 className="text-2xl font-bold text-white mb-2">
-                {activeUser?.name}
-              </h1>
-               {activeUser?.profile?.country && countryToISO[activeUser.profile.country] && (
-                <img
-                  src={`https://flagcdn.com/w20/${countryToISO[activeUser.profile.country]}.png`}
-                  className="w-5 h-4 rounded-sm"
-                />
-              )}
+                <h1 className="text-2xl font-bold text-white mb-2">
+                  {activeUser?.name}
+                </h1>
+                {activeUser?.profile?.country && countryToISO[activeUser.profile.country] && (
+                  <img
+                    src={`https://flagcdn.com/w20/${countryToISO[activeUser.profile.country]}.png`}
+                    className="w-5 h-4 rounded-sm"
+                  />
+                )}
               </div>
               <div className='flex gap-2 items-center text-white'>
                 <Goal className='w-4 h-4' />
@@ -146,10 +146,10 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
             <p>
               {activeUser?.created_at
                 ? new Date(activeUser.created_at).toLocaleDateString("nl-BE", {
-                    day: "2-digit",
-                    month: "long",
-                    year: "numeric",
-                  })
+                  day: "2-digit",
+                  month: "long",
+                  year: "numeric",
+                })
                 : ""}
             </p>
           </div>
