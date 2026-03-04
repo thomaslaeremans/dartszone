@@ -123,8 +123,6 @@ export default function ChallengeDartboard() {
     });
   }, [challenge?.status, challenge?.completed_legs]);
 
-  // Called by PortraitView/LandscapeView when a score is submitted
-  // dartsUsed is provided when it's a checkout throw
   const handleThrow = async (score: number, dartsUsed?: number) => {
     if (!challenge) return;
 
@@ -204,6 +202,8 @@ export default function ChallengeDartboard() {
           settings={settings}
           scores={scores}
           currentPlayer={currentPlayerIndex}
+          legStarter={0}
+          setLegStarter={() => {}}
           input={input}
           setInput={setInput}
           setScores={() => {}}
@@ -220,6 +220,8 @@ export default function ChallengeDartboard() {
           settings={settings}
           scores={scores}
           currentPlayer={currentPlayerIndex}
+          legStarter={0}
+          setLegStarter={() => {}}
           input={input}
           setInput={setInput}
           setScores={() => {}}
