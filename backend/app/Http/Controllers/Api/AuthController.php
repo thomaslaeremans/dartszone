@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\VerifyEmail;
 use App\Models\User;
 use App\Models\UserStats;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Cloudinary\Cloudinary;
-use Cloudinary\Configuration\Configuration;
 
 class AuthController extends Controller
 {
@@ -51,16 +54,11 @@ class AuthController extends Controller
             'division' => null,
         ]);
 
-        // Load relations before returning
-        $user->load('stats', 'profile');
-
-        $token = $user->createToken('auth_token')->plainTextToken;
+        // Send verification email
+        Mail::to($user->email)->send(new VerifyEmail($user));
 
         return response()->json([
-            'message' => 'Registration successful',
-            'user' => $user,
-            'token' => $token,
-            'token_type' => 'Bearer',
+            'message' => 'Registratie succesvol. Controleer je e-mail om je account te activeren.',
         ], 201);
     }
 
@@ -78,8 +76,15 @@ class AuthController extends Controller
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
+                'email' => ['De opgegeven gegevens zijn onjuist.'],
             ]);
+        }
+
+        if (!$user->hasVerifiedEmail()) {
+            return response()->json([
+                'message' => 'Verifieer eerst je e-mailadres. Controleer je inbox.',
+                'email_unverified' => true,
+            ], 403);
         }
 
         // Load stats + profile
@@ -93,6 +98,71 @@ class AuthController extends Controller
             'token' => $token,
             'token_type' => 'Bearer',
         ]);
+    }
+
+    /**
+     * Verify email address
+     */
+    public function verifyEmail(Request $request, $id, $hash)
+    {
+        $user = User::findOrFail($id);
+
+        if (!hash_equals($hash, sha1($user->email))) {
+            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
+            return redirect($frontendUrl . '/email-verified?status=invalid');
+        }
+
+        // Validate expiry
+        $expires = $request->query('expires');
+        if (!$expires || Carbon::now()->timestamp > $expires) {
+            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
+            return redirect($frontendUrl . '/email-verified?status=expired');
+        }
+
+        // Validate signature
+        $signature = $request->query('signature');
+        $urlWithoutSignature = $request->url() . '?expires=' . $expires;
+        $expectedSignature = hash_hmac('sha256', $urlWithoutSignature, config('app.key'));
+
+        if (!hash_equals($expectedSignature, (string) $signature)) {
+            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
+            return redirect($frontendUrl . '/email-verified?status=invalid');
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
+            return redirect($frontendUrl . '/email-verified?status=already_verified');
+        }
+
+        $user->markEmailAsVerified();
+        event(new Verified($user));
+
+        $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
+        return redirect($frontendUrl . '/email-verified?status=success');
+    }
+
+    /**
+     * Resend verification email
+     */
+    public function resendVerification(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user) {
+            return response()->json(['message' => 'Geen account gevonden met dit e-mailadres.'], 404);
+        }
+
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['message' => 'E-mailadres is al geverifieerd.'], 400);
+        }
+
+        Mail::to($user->email)->send(new VerifyEmail($user));
+
+        return response()->json(['message' => 'Verificatie e-mail opnieuw verstuurd.']);
     }
 
     /**
@@ -125,8 +195,6 @@ class AuthController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email,' . $request->user()->id,
-
-            // Profile fields
             'country' => 'nullable|string|max:255',
             'dart_type' => 'nullable|string|max:255',
             'team' => 'nullable|string|max:255',
@@ -136,13 +204,11 @@ class AuthController extends Controller
 
         $user = $request->user();
 
-        // Update user basic info
         $user->update([
             'name' => $request->name,
             'email' => $request->email,
         ]);
 
-        // Update profile info
         $user->profile()->update([
             'country' => $request->country,
             'dart_type' => $request->dart_type,

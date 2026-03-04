@@ -11,9 +11,14 @@ use App\Http\Controllers\Api\ChallengeController;
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/email/resend', [AuthController::class, 'resendVerification']);
 Route::get('/health', function () {
     return response()->json(['status' => 'ok']);
 });
+
+// Email verification route
+Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+    ->name('verification.verify');
 
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -38,7 +43,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tournaments/{id}/groups', [TournamentController::class, 'saveGroups']);
     Route::post('/tournaments/{id}/generate-matches', [TournamentController::class, 'generateGroupMatches']);
     Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']);
-    Route::post('/tournaments/{id}/start-knockout', [TournamentController::class, 'startKnockout']); // direct knockout
+    Route::post('/tournaments/{id}/start-knockout', [TournamentController::class, 'startKnockout']);
     Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']);
     Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']);
 
