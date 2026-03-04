@@ -100,8 +100,11 @@ class AuthController extends Controller
                 'Authorization: Bearer ' . $apiToken,
                 'Content-Type: application/json',
             ]);
-            curl_exec($ch);
+            $response = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
+
+            \Log::info('Mailtrap API response', ['code' => $httpCode, 'body' => $response]);
         } else {
             // Fallback naar SMTP (lokaal)
             Mail::to($user->email)->send(new VerifyEmail($user));
