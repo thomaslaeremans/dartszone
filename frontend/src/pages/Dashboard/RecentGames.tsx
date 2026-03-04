@@ -23,7 +23,7 @@ export default function RecentGames() {
         async function fetchMatches() {
             try {
                 const data = await matchAPI.getUserMatches();
-                setMatches(data.matches);
+                setMatches(data.matches.slice(0,10));
             } catch (error) {
                 console.error('Error:', error);
             } finally {

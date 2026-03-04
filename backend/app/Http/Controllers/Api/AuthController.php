@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Cloudinary\Cloudinary;
+use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
 {
@@ -104,7 +105,7 @@ class AuthController extends Controller
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
 
-            \Log::info('Mailtrap API response', ['code' => $httpCode, 'body' => $response]);
+            Log::info('Mailtrap API response', ['code' => $httpCode, 'body' => $response]);
         } else {
             // Fallback naar SMTP (lokaal)
             Mail::to($user->email)->send(new VerifyEmail($user));
@@ -127,13 +128,6 @@ class AuthController extends Controller
             throw ValidationException::withMessages([
                 'email' => ['De opgegeven gegevens zijn onjuist.'],
             ]);
-        }
-
-        if (!$user->hasVerifiedEmail()) {
-            return response()->json([
-                'message' => 'Verifieer eerst je e-mailadres. Controleer je inbox.',
-                'email_unverified' => true,
-            ], 403);
         }
 
         // Load stats + profile
