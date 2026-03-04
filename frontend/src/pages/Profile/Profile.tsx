@@ -50,9 +50,9 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
           <div className="flex items-center gap-4">
             <Avatar className="h-24 w-24">
               <AvatarImage
-    src={activeUser?.avatar ?? undefined}
-    alt={activeUser?.name}
-/>
+                src={activeUser?.avatar ?? undefined}
+                alt={activeUser?.name}
+              />
               <AvatarFallback className="text-xl">
                 {activeUser?.name?.charAt(0).toUpperCase()}
               </AvatarFallback>
@@ -71,8 +71,7 @@ export default function Profile({ userOverride }: { userOverride?: any }) {
                 )}
               </div>
               <div className='flex gap-2 items-center text-white'>
-                <Goal className='w-4 h-4' />
-                <p>{activeUser?.stats?.average_score}</p>
+                <p>Ø {activeUser?.stats?.average_score ? parseFloat(activeUser.stats.average_score).toFixed(2) : '0.00'}</p>
               </div>
             </div>
           </div>

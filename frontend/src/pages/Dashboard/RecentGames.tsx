@@ -136,7 +136,7 @@ export default function RecentGames() {
                                     <TableCell>
                                         {avg !== null ? (
                                             <Badge className="bg-yellow-100 text-yellow-700 border border-yellow-700 dark:bg-yellow-950 dark:text-yellow-500">
-                                                {avg.toFixed(2)}
+                                               Ø {avg.toFixed(2)}
                                             </Badge>
                                         ) : '-'}
                                     </TableCell>
