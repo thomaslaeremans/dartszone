@@ -11,8 +11,6 @@ export default function Dartboard() {
     const settings = state as GameSettings;
 
     const orientation = useOrientation();
-        console.log("orientation:", orientation, window.innerWidth, window.innerHeight);
-
 
     // -----------------------------
     // 🎯 GAME STATE
@@ -22,12 +20,13 @@ export default function Dartboard() {
     );
 
     const [currentPlayer, setCurrentPlayer] = useState(0);
+    const [legStarter, setLegStarter] = useState(0);
     const [input, setInput] = useState("");
     const [history, setHistory] = useState<
         { player: number; score: number }[]
     >([]);
-    const [legsWon, setLegsWon] = useState<number[]>([0, 0]); // [P1 legs, P2 legs]
-    const [gameStarted, setGameStarted] = useState(false); // ← Track if game has started
+    const [legsWon, setLegsWon] = useState<number[]>([0, 0]);
+    const [gameStarted, setGameStarted] = useState(false);
 
     // Check if playing against bot
     const isPlayingBot = settings.players.some(p => p.toLowerCase().includes('bot'));
@@ -42,6 +41,7 @@ export default function Dartboard() {
     // Start game with selected player
     const handleStartGame = (startingPlayer: number) => {
         setCurrentPlayer(startingPlayer);
+        setLegStarter(startingPlayer);
         setGameStarted(true);
     };
 
@@ -52,7 +52,6 @@ export default function Dartboard() {
         return (
             <div className="flex items-center justify-center min-h-screen bg-background">
                 <div className="text-center space-y-8 p-8 max-w-md w-full">
-                    {/* Title */}
                     <div>
                         <h1 className="text-4xl font-bold mb-2">
                             {settings.players[0]}
@@ -63,13 +62,11 @@ export default function Dartboard() {
                         </h1>
                     </div>
 
-                    {/* Info */}
                     <div className="space-y-2 text-muted-foreground">
                         <p className="text-lg">Best of {settings.bestOf}</p>
                         <p className="text-lg">{settings.startScore} punten</p>
                     </div>
 
-                    {/* Starting Player Selection */}
                     <div className="space-y-4">
                         <p className="text-xl font-semibold">Bull winner:</p>
                         <div className="flex flex-col gap-3">
@@ -105,6 +102,8 @@ export default function Dartboard() {
                     settings={settings}
                     scores={scores}
                     currentPlayer={currentPlayer}
+                    legStarter={legStarter}
+                    setLegStarter={setLegStarter}
                     input={input}
                     setInput={setInput}
                     setScores={setScores}
@@ -119,6 +118,8 @@ export default function Dartboard() {
                     settings={settings}
                     scores={scores}
                     currentPlayer={currentPlayer}
+                    legStarter={legStarter}
+                    setLegStarter={setLegStarter}
                     input={input}
                     setInput={setInput}
                     setScores={setScores}

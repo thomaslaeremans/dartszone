@@ -7,6 +7,8 @@ type PortraitProps = {
     settings: GameSettings;
     scores: number[];
     currentPlayer: number;
+    legStarter: number;
+    setLegStarter: React.Dispatch<React.SetStateAction<number>>;
     input: string;
     setInput: React.Dispatch<React.SetStateAction<string>>;
     setScores: React.Dispatch<React.SetStateAction<number[]>>;
@@ -23,6 +25,8 @@ export default function PortraitView({
     settings,
     scores,
     currentPlayer,
+    legStarter,
+    setLegStarter,
     input,
     setInput,
     setScores,
@@ -59,9 +63,9 @@ export default function PortraitView({
     } | null>(null);
 
     const throwableScores = new Set<number>([
-        1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,
-        21,22,24,25,26,27,28,30,32,33,34,36,38,39,40,
-        42,45,48,50,51,54,57,60,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+        21, 22, 24, 25, 26, 27, 28, 30, 32, 33, 34, 36, 38, 39, 40,
+        42, 45, 48, 50, 51, 54, 57, 60,
     ]);
 
     function canFinishIn1(score: number): boolean {
@@ -75,6 +79,20 @@ export default function PortraitView({
             if (rest >= 2 && canFinishIn1(rest)) return true;
         }
         return false;
+    }
+
+    function canFinishIn3(score: number): boolean {
+        if (canFinishIn2(score)) return true;
+        for (const x of throwableScores) {
+            const rest = score - x;
+            if (rest >= 2 && canFinishIn2(rest)) return true;
+        }
+        return false;
+    }
+
+    function canCheckout(score: number): boolean {
+        if (score < 2 || score > 170) return false;
+        return canFinishIn3(score);
     }
 
     const isChallengeMode = !!onThrow;
@@ -146,10 +164,13 @@ export default function PortraitView({
             return;
         }
 
+        // Volgende leg: de andere speler begint
+        const nextStarter = (legStarter + 1) % settings.players.length;
+        setLegStarter(nextStarter);
         setScores([Number(settings.startScore), Number(settings.startScore)]);
         setHistory([]);
         setInput("");
-        setCurrentPlayer(0);
+        setCurrentPlayer(nextStarter);
     }
 
     function handleSubmit() {
@@ -217,6 +238,16 @@ export default function PortraitView({
     }
 
     function handleQuickScore(score: number) {
+        // Bust: score 0 = beurt wisselen zonder punten af te trekken
+        if (score === 0) {
+            setInput("Bust");
+            setTimeout(() => {
+                setInput("");
+                setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+            }, 500);
+            return;
+        }
+
         setInput(String(score));
 
         if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
@@ -296,7 +327,7 @@ export default function PortraitView({
     }, [currentPlayer]);
 
     return (
-<div className="flex flex-col w-full p-3 gap-3 h-[calc(100dvh-5rem)] relative overflow-hidden">
+        <div className="flex flex-col w-full p-3 gap-3 h-[calc(100dvh-5rem)] relative overflow-hidden">
 
             {/* CHECKOUT MODAL */}
             {checkoutPending && (
@@ -315,11 +346,10 @@ export default function PortraitView({
                                         key={n}
                                         onClick={() => !isDisabled && handleCheckoutConfirm(n)}
                                         disabled={isDisabled}
-                                        className={`w-20 h-20 rounded-xl text-3xl font-bold transition-all ${
-                                            isDisabled
+                                        className={`w-20 h-20 rounded-xl text-3xl font-bold transition-all ${isDisabled
                                                 ? "bg-muted text-muted-foreground opacity-40 cursor-not-allowed"
                                                 : "bg-primary text-primary-foreground hover:opacity-90 active:scale-95"
-                                        }`}
+                                            }`}
                                     >
                                         {n}
                                     </button>
@@ -366,9 +396,8 @@ export default function PortraitView({
                 {settings.players.map((player, index) => (
                     <div
                         key={index}
-                        className={`bg-secondary rounded-xl shadow p-3 flex flex-col gap-1 w-full ${
-                            index === currentPlayer ? "bg-red-700" : ""
-                        }`}
+                        className={`bg-secondary rounded-xl shadow p-3 flex flex-col gap-1 w-full ${index === currentPlayer ? "bg-red-700" : ""
+                            }`}
                     >
                         <h2 className="text-sm font-bold truncate">{player}</h2>
                         <div className="flex items-center justify-between">
@@ -446,15 +475,39 @@ export default function PortraitView({
 
                 {/* QUICK SCORES */}
                 <div className="flex gap-1">
-                    {[45, 57, 60, 85, 100, 140, 180].map((score) => (
+                    {canCheckout(scores[currentPlayer]) && (
                         <button
-                            key={score}
-                            onClick={() => handleQuickScore(score)}
-                            className="bg-secondary py-2 px-1 rounded-lg font-semibold w-full text-primary text-xs sm:text-sm"
+                            onClick={() => handleQuickScore(0)}
+                            className="bg-yellow-100 dark:bg-yellow-950 border border-yellow-600 text-yellow-600 py-3 px-2 rounded-lg font-bold text-xs"
                         >
-                            {score}
+                            Bust
                         </button>
-                    ))}
+                    )}
+                    {[45, 57, 60, 85, 100, 140, 180]
+                        .filter(score => score <= scores[currentPlayer])
+                        .map((score) => (
+                            <button
+                                key={score}
+                                onClick={() => handleQuickScore(score)}
+                                className="bg-secondary py-2 px-1 rounded-lg font-semibold w-full text-primary text-xs sm:text-sm"
+                            >
+                                {score}
+                            </button>
+                        ))}
+                    {canCheckout(scores[currentPlayer]) && (
+                        <button
+                            onClick={() => {
+                                setTimeout(() => {
+                                    setCheckoutPending({ score: scores[currentPlayer], isQuickScore: true });
+                                    setInput("");
+                                }, 300);
+                            }}
+                            className="bg-green-100 border dark:bg-green-950 dark:text-green-400 border-green-700 text-green-700 py-3 px-2 rounded-lg font-medium text-xs whitespace-nowrap"
+
+                        >
+                            Shot {scores[currentPlayer]}
+                        </button>
+                    )}
                 </div>
 
                 {/* KEYPAD */}

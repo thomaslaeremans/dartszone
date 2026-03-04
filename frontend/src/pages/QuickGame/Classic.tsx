@@ -19,7 +19,7 @@ export default function Classic() {
 
     // Startscore
     const [startScore, setStartScore] = useState("501");
-    const [customStartScore, setCustomStartScore] = useState("");
+    const [customStartScore, setCustomStartScore] = useState<number>(170);
 
     // Best of
     const [bestOf, setBestOf] = useState("3");
@@ -100,9 +100,13 @@ export default function Classic() {
                         {startScore === "custom" && (
                             <Input
                                 type="number"
-                                placeholder="Bijv. 450"
+                                placeholder="Bijv. 170"
                                 value={customStartScore}
-                                onChange={(e) => setCustomStartScore(e.target.value)}
+                                onChange={(e) => {
+                                    const value = Number(e.target.value);
+                                    const clamped = Math.max(2, Math.min(1001, value));
+                                    setCustomStartScore(clamped);
+                                }}
                             />
                         )}
                     </div>
