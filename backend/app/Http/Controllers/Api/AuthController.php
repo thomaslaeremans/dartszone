@@ -54,12 +54,58 @@ class AuthController extends Controller
             'division' => null,
         ]);
 
-        // Send verification email
-        Mail::to($user->email)->send(new VerifyEmail($user));
+        // Send verification email via Mailtrap API (werkt ook op Railway)
+        $this->sendVerificationEmail($user);
 
         return response()->json([
             'message' => 'Registratie succesvol. Controleer je e-mail om je account te activeren.',
         ], 201);
+    }
+
+    private function sendVerificationEmail(User $user): void
+    {
+        $expires = Carbon::now()->addHours(24)->timestamp;
+        $hash = sha1($user->email);
+        $baseUrl = env('APP_URL', 'http://localhost:8000');
+        $url = "{$baseUrl}/api/email/verify/{$user->id}/{$hash}?expires={$expires}";
+        $signature = hash_hmac('sha256', $url, config('app.key'));
+        $verificationUrl = $url . '&signature=' . $signature;
+
+        $apiToken = env('MAILTRAP_API_TOKEN');
+
+        if ($apiToken) {
+            // Gebruik Mailtrap HTTP API (werkt altijd, ook als SMTP geblokkeerd is)
+            $html = view('emails.verify-email', [
+                'user' => $user,
+                'verificationUrl' => $verificationUrl,
+            ])->render();
+
+            $payload = [
+                'from' => [
+                    'email' => env('MAIL_FROM_ADDRESS', 'hello@demomailtrap.co'),
+                    'name' => env('MAIL_FROM_NAME', 'DartsZone'),
+                ],
+                'to' => [
+                    ['email' => $user->email, 'name' => $user->name],
+                ],
+                'subject' => 'Verifieer je e-mailadres - DartsZone',
+                'html' => $html,
+            ];
+
+            $ch = curl_init('https://send.api.mailtrap.io/api/send');
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Authorization: Bearer ' . $apiToken,
+                'Content-Type: application/json',
+            ]);
+            curl_exec($ch);
+            curl_close($ch);
+        } else {
+            // Fallback naar SMTP (lokaal)
+            Mail::to($user->email)->send(new VerifyEmail($user));
+        }
     }
 
     /**
@@ -160,7 +206,7 @@ class AuthController extends Controller
             return response()->json(['message' => 'E-mailadres is al geverifieerd.'], 400);
         }
 
-        Mail::to($user->email)->send(new VerifyEmail($user));
+        $this->sendVerificationEmail($user);
 
         return response()->json(['message' => 'Verificatie e-mail opnieuw verstuurd.']);
     }
