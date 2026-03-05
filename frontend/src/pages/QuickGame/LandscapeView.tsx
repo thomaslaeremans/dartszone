@@ -490,7 +490,7 @@ export default function LandscapeView({
                         })}
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 justify-between">
                     {!disabled && canCheckout(scores[currentPlayer]) && (
                         <button
                             onClick={() => handleQuickScore(0)}

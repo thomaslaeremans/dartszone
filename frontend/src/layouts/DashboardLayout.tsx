@@ -50,7 +50,7 @@ export default function DashboardLayout() {
           {!hideFooter && (
             <footer className="px-4 flex justify-between py-6 text-sm text-muted-foreground border-t border-sidebar mt-4 mx-3">
               © {new Date().getFullYear()} — DartsZone. All rights reserved.
-              <p>Created by Thomas Laeremans</p>
+              <p className="text-right">Created by Thomas Laeremans</p>
             </footer>
           )}
 

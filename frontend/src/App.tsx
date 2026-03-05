@@ -21,6 +21,11 @@ import TournamentDetail from "./pages/Tournaments/Detail";
 import Friends from "./pages/Friends/Friends";
 import ChallengeDartboard from "@/pages/Challenges/ChallengeDartboard";
 import ChallengeEndGame from "@/pages/Challenges/ChallengeEndGame";
+import OnlinePage from "@/pages/Online/OnlinePage";
+import CreateLobby from "@/pages/Online/CreateLobby";
+import LobbyDartboard from "@/pages/Online/LobbyDartboard";
+import LobbyEndGame from "@/pages/Online/LobbyEndGame";
+import EmailVerified from "@/pages/EmailVerified";
 
 
 function AppRoutes() {
@@ -31,6 +36,7 @@ function AppRoutes() {
       {/* Public routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/email-verified" element={<EmailVerified />} />
 
       {/* Protected routes with DashboardLayout */}
       <Route
@@ -55,9 +61,6 @@ function AppRoutes() {
         <Route path="/tournaments" element={<TournamentOverview/>}/>
         <Route path="/tournaments/create" element={<CreateTournament/>}/>
         <Route path="/tournaments/:id" element={<TournamentDetail/>}/>
-        
-
-        
 
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/edit-profile" element={<EditProfile />}/>
@@ -67,8 +70,12 @@ function AppRoutes() {
         <Route path="/challenge/:id" element={<ChallengeDartboard />} />
         <Route path="/challenge-endgame" element={<ChallengeEndGame />} />
 
-        
-        
+        {/* Online/Lobby routes */}
+        <Route path="/online" element={<OnlinePage />} />
+        <Route path="/online/create" element={<CreateLobby />} />
+        <Route path="/online/:id" element={<LobbyDartboard />} />
+        <Route path="/online-endgame" element={<LobbyEndGame />} />
+
       </Route>
 
       {/* Redirect root */}

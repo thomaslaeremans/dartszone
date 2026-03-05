@@ -51,7 +51,7 @@ const menuHomeItems = [
 const menuOnlineItems = [
     {
         title: "Online spelen",
-        url: "/Online-games",
+        url: "/online",
         icon: Handshake,
     },
     {

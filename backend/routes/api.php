@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\TournamentController;
 use App\Http\Controllers\Api\FriendController;
 use App\Http\Controllers\Api\ChallengeController;
 
+use App\Http\Controllers\Api\LobbyController;
+
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -56,6 +58,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/friends/add', [FriendController::class, 'add']);
     Route::post('/friends/{id}/accept', [FriendController::class, 'accept']);
     Route::delete('/friends/{id}', [FriendController::class, 'remove']);
+
+    // Lobbies
+    Route::get('/lobbies', [LobbyController::class, 'index']);
+    Route::get('/lobbies/my', [LobbyController::class, 'myLobby']);
+    Route::post('/lobbies', [LobbyController::class, 'store']);
+    Route::get('/lobbies/{id}', [LobbyController::class, 'show']);
+    Route::post('/lobbies/{id}/join', [LobbyController::class, 'join']);
+    Route::post('/lobbies/{id}/accept', [LobbyController::class, 'accept']);
+    Route::post('/lobbies/{id}/decline', [LobbyController::class, 'decline']);
+    Route::post('/lobbies/{id}/cancel', [LobbyController::class, 'cancel']);
+    Route::post('/lobbies/{id}/throw', [LobbyController::class, 'throw']);
 
     // Challenges
     Route::get('/challenges', [ChallengeController::class, 'index']);

@@ -12,6 +12,7 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
+import { Target } from 'lucide-react';
 
 export default function RecentGames() {
     const [matches, setMatches] = useState<any[]>([]);
@@ -23,7 +24,7 @@ export default function RecentGames() {
         async function fetchMatches() {
             try {
                 const data = await matchAPI.getUserMatches();
-                setMatches(data.matches.slice(0,10));
+                setMatches(data.matches.slice(0, 5));
             } catch (error) {
                 console.error('Error:', error);
             } finally {
@@ -39,7 +40,16 @@ export default function RecentGames() {
     }
 
     if (matches.length === 0) {
-        return <p className="text-center py-8 text-muted-foreground">Nog geen matches gespeeld!</p>;
+        return (
+            <div className='p-8 rounded-xl bg-sidebar/50 w-full h-full flex flex-col items-center justify-center gap-4 mt-4'>
+                <Target className="w-8 h-8 text-muted-foreground" />
+                <div className='flex flex-col items-center lg:w-1/3 gap-2'>
+                    <h2 className='text-lg font-bold'>Geen gegevens gevonden</h2>
+                    <p className="text-center text-muted-foreground text-sm">Je hebt nog geen matches gespeeld. Start een nieuwe game of schrijf je in voor een tornooi om je voortgang hier te zien.</p>
+                </div>
+                <Button onClick={() => navigate("/quick-game")} variant="outline" className='p-5 mt-4'>Nieuwe activiteit</Button>
+            </div>
+        );
     }
 
     const getAverage = (match: any) => {
@@ -101,9 +111,9 @@ export default function RecentGames() {
 
             {/* Desktop: table layout */}
             <div className="hidden sm:block">
-                <Table>
+                <Table className="border-0">
                     <TableHeader>
-                        <TableRow>
+                        <TableRow className="border-0 bg-transparent hover:bg-transparent">
                             <TableHead>Datum</TableHead>
                             <TableHead>Spelers</TableHead>
                             <TableHead>Winnaar</TableHead>
@@ -116,7 +126,10 @@ export default function RecentGames() {
                         {matches.map((match) => {
                             const avg = getAverage(match);
                             return (
-                                <TableRow key={match.id}>
+                                <TableRow
+                                    key={match.id}
+                                    className="border-0 even:bg-muted/30 odd:bg-transparent"
+                                >
                                     <TableCell>
                                         {new Date(match.created_at).toLocaleDateString('nl-NL')}
                                     </TableCell>
@@ -136,7 +149,7 @@ export default function RecentGames() {
                                     <TableCell>
                                         {avg !== null ? (
                                             <Badge className="bg-yellow-100 text-yellow-700 border border-yellow-700 dark:bg-yellow-950 dark:text-yellow-500">
-                                               Ø {avg.toFixed(2)}
+                                                Ø {avg.toFixed(2)}
                                             </Badge>
                                         ) : '-'}
                                     </TableCell>
