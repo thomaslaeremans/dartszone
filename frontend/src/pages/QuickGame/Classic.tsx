@@ -1,37 +1,27 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectTrigger,
-    SelectValue,
-    SelectContent,
-    SelectItem,
-} from "@/components/ui/select";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { Separator } from "@radix-ui/react-separator";
 
 export default function Classic() {
     const { user } = useAuth();
     const navigate = useNavigate();
 
-    // Startscore
     const [startScore, setStartScore] = useState("501");
     const [customStartScore, setCustomStartScore] = useState<number>(170);
 
-    // Best of
     const [bestOf, setBestOf] = useState("3");
     const [customBestOf, setCustomBestOf] = useState("");
 
-    // Players
     const [player1, setPlayer1] = useState("");
     const [player2, setPlayer2] = useState("");
     const [useBot, setUseBot] = useState(false);
     const [botAverage, setBotAverage] = useState("60");
 
-    // Vul speler 1 automatisch in met ingelogde user
     useEffect(() => {
         if (user?.name) {
             setPlayer1(user.name);
@@ -39,9 +29,7 @@ export default function Classic() {
     }, [user]);
 
     const handleStart = () => {
-        const finalStartScore =
-            startScore === "custom" ? customStartScore : startScore;
-
+        const finalStartScore = startScore === "custom" ? customStartScore : startScore;
         const finalBestOf = bestOf === "custom" ? customBestOf : bestOf;
 
         if (!player1) {
@@ -62,19 +50,18 @@ export default function Classic() {
             botAverage: useBot ? Number(botAverage) : null,
         };
 
-        // 👉 NAVIGEER NAAR DARTBOARD MET SETTINGS
         navigate("/dartboard", { state: settings });
     };
 
     return (
-        <div className="max-w-6xl mx-auto p-6">
+        <div className="max-w-4xl mx-auto p-6">
             <div className="flex justify-between items-center mb-6">
                 <Button variant="ghost" onClick={() => navigate('/quick-game')}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Terug
                 </Button>
             </div>
-            <Card>
+            <Card className="border-none">
                 <CardHeader>
                     <CardTitle>Classic Game Instellingen</CardTitle>
                 </CardHeader>
@@ -84,20 +71,22 @@ export default function Classic() {
                     {/* Startscore */}
                     <div className="space-y-2">
                         <label className="font-medium">Startscore</label>
-
-                        <Select value={startScore} onValueChange={setStartScore}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Kies startscore" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="301">301</SelectItem>
-                                <SelectItem value="501">501</SelectItem>
-                                <SelectItem value="701">701</SelectItem>
-                                <SelectItem value="custom">Custom</SelectItem>
-                            </SelectContent>
-                        </Select>
-
-                        {startScore === "custom" && (
+                        <div className="flex gap-2">
+                            {['301', '501', '701', 'custom'].map((score) => (
+                                <button
+                                    key={score}
+                                    onClick={() => setStartScore(score)}
+                                    className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${
+                                        startScore === score
+                                            ? 'bg-red-700 text-primary-foreground'
+                                            : 'bg-secondary border-transparent hover:border-primary/50'
+                                    }`}
+                                >
+                                    {score === 'custom' ? 'Custom' : score}
+                                </button>
+                            ))}
+                        </div>
+                        {startScore === 'custom' && (
                             <Input
                                 type="number"
                                 placeholder="Bijv. 170"
@@ -114,20 +103,22 @@ export default function Classic() {
                     {/* Best of */}
                     <div className="space-y-2">
                         <label className="font-medium">Best of</label>
-
-                        <Select value={bestOf} onValueChange={setBestOf}>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Kies best of" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="3">Best of 3</SelectItem>
-                                <SelectItem value="5">Best of 5</SelectItem>
-                                <SelectItem value="7">Best of 7</SelectItem>
-                                <SelectItem value="custom">Custom</SelectItem>
-                            </SelectContent>
-                        </Select>
-
-                        {bestOf === "custom" && (
+                        <div className="flex gap-2">
+                            {['3', '5', '7', 'custom'].map((bo) => (
+                                <button
+                                    key={bo}
+                                    onClick={() => setBestOf(bo)}
+                                    className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${
+                                        bestOf === bo
+                                            ? 'bg-red-700 text-primary-foreground'
+                                            : 'bg-secondary border-transparent hover:border-primary/50'
+                                    }`}
+                                >
+                                    {bo === 'custom' ? 'Custom' : `BO${bo}`}
+                                </button>
+                            ))}
+                        </div>
+                        {bestOf === 'custom' && (
                             <Input
                                 type="number"
                                 placeholder="Bijv. 9"
@@ -136,6 +127,7 @@ export default function Classic() {
                             />
                         )}
                     </div>
+                    <Separator className="border-b border-sidebar" />
 
                     {/* Player 1 */}
                     <div className="space-y-2">
@@ -183,7 +175,7 @@ export default function Classic() {
                     )}
 
                     {/* Start button */}
-                    <Button className="w-full" onClick={handleStart}>
+                    <Button className="w-full font-bold" size="lg" onClick={handleStart}>
                         Start Classic Game
                     </Button>
                 </CardContent>

@@ -108,12 +108,14 @@ export default function OnlinePage() {
 
   if (loading) return <p className="text-center py-8">Laden...</p>;
 
+  const hasNoLobbies = lobbies.length === 0 && !myLobby;
+
   return (
     <div className="p-4 py-8 max-w-6xl mx-auto space-y-8">
       <div className="flex flex-col items-start gap-4 md:flex-row md:items-center justify-between">
         <div className='flex flex-col gap-2'>
-        <h1 className="text-3xl font-bold">Online spelen</h1>
-        <p className='text-foreground/80'>Zoek een actieve lobby of daag een willekeurige tegenstander uit!</p>
+          <h1 className="text-3xl font-bold">Online spelen</h1>
+          <p className='text-foreground/80'>Zoek een actieve lobby of daag een willekeurige tegenstander uit!</p>
         </div>
         {!myLobby && (
           <Button onClick={() => navigate('/online/create')}>
@@ -121,44 +123,6 @@ export default function OnlinePage() {
           </Button>
         )}
       </div>
-
-      {/* Mijn lobby als HOST */}
-      {myLobby && isHost && (
-        <div className="border rounded-xl p-4 space-y-3 bg-secondary max-w-xl">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold text-lg">Jouw lobby</h2>
-            <Badge variant={myLobby.status === 'pending' ? 'default' : 'secondary'}>
-              {myLobby.status === 'open' && 'Wachten op speler...'}
-              {myLobby.status === 'pending' && 'Speler wil joinen!'}
-              {myLobby.status === 'active' && 'Actief'}
-            </Badge>
-          </div>
-
-          <p className="text-sm text-muted-foreground">
-            {myLobby.start_score} punten · Best of {myLobby.best_of}
-          </p>
-
-          {myLobby.status === 'pending' && myLobby.guest && (
-            <div className="space-y-2">
-              <p className="font-semibold">
-                <span className="text-primary">{myLobby.guest.name}</span> wil joinen
-              </p>
-              <div className="flex gap-2">
-                <Button onClick={handleAccept} className="w-full">
-                  ✓ Accepteren
-                </Button>
-                <Button onClick={handleDecline} variant="destructive" className="w-full">
-                  ✗ Weigeren
-                </Button>
-              </div>
-            </div>
-          )}
-
-          <Button variant="outline" className="w-full" onClick={handleCancel}>
-            Lobby annuleren
-          </Button>
-        </div>
-      )}
 
       {/* Wachten op acceptatie als GAST */}
       {myLobby && isWaitingGuest && (
@@ -176,65 +140,142 @@ export default function OnlinePage() {
         </div>
       )}
 
-      {/* Beschikbare lobbies */}
-      <div className="space-y-5">
-        <div className='flex gap-2 items-center py-4 border-b'>
-        <Target className="w-4 h-4 text-muted-foreground" />
-        <h2 className="font-bold text-foreground/80 text-sm uppercase tracking-wide">
-          Beschikbare lobbies
-        </h2>
-        </div>
+      {/* Hoofd grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {lobbies.length === 0 ? (
-          <p className="text-center py-8 text-muted-foreground">
-            Geen open lobbies gevonden. Maak zelf een lobby aan!
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {lobbies.map((lobby) => (
-              <div
-                key={lobby.id}
-                className="shadow-sm rounded-xl overflow-hidden bg-background dark:bg-sidebar border-red-600"
-              >
-                <div className="bg-red-100 dark:bg-red-950 px-4 py-2 flex items-center gap-2">
-                  <Target className="w-4 h-4 text-muted-foreground text-red-800 dark:text-red-500" />
-                  <p className="font-bold text-xs text-foreground uppercase text-red-800 dark:text-red-500">
-                    Best of {lobby.best_of} legs - {lobby.start_score}
-                  </p>
-                </div>
-                <div className="px-4 py-6 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <img
-                      src={lobby.host.avatar ?? `https://api.dicebear.com/7.x/initials/svg?seed=${lobby.host.name}&backgroundColor=b91c1c`}
-                      alt={lobby.host.name}
-                      className="w-12 h-12 rounded-full object-cover"
-                    />
-                    <div>
-                      <p className="font-semibold text-lg">{lobby.host.name}</p>
-                      <div className='flex gap-2 items center'>
-                      <TrendingUp className="w-4 h-4 text-foreground/70" />
-                      <p className="text-sm font-semibold text-muted-foreground">
-                        Gem. {lobby.host.stats?.average_score
-                          ? Number(lobby.host.stats.average_score).toFixed(2)
-                          : '—'}
-                      </p>
+        {/* Lobbies kolom - 2/3 breedte */}
+        <div className="lg:col-span-2 space-y-3">
+
+          <div className='flex gap-2 items-center py-4 border-b'>
+            <Target className="w-4 h-4 text-muted-foreground" />
+            <h2 className="font-bold text-foreground/80 text-sm uppercase tracking-wide">
+              Beschikbare lobbies
+            </h2>
+          </div>
+
+          {hasNoLobbies ? (
+            <p className="text-center py-8 text-muted-foreground">
+              Geen open lobbies gevonden. Maak zelf een lobby aan!
+            </p>
+          ) : (
+            <>
+              {/* Mijn lobby als HOST */}
+              {myLobby && isHost && (
+                <div className="shadow-sm rounded-xl overflow-hidden bg-background dark:bg-sidebar">
+                  <div className="bg-blue-100 dark:bg-blue-950 px-4 py-2 flex items-center gap-2">
+                    <Target className="w-4 h-4 text-blue-800 dark:text-blue-500" />
+                    <p className="font-bold text-xs uppercase text-blue-800 dark:text-blue-500">
+                      Jouw lobby · Best of {myLobby.best_of} - {myLobby.start_score}
+                    </p>
+                  </div>
+                  <div className="px-4 py-6 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={user?.avatar ?? `https://api.dicebear.com/7.x/initials/svg?seed=${user?.name}&backgroundColor=1d4ed8`}
+                        alt={user?.name}
+                        className="w-12 h-12 rounded-full object-cover"
+                      />
+                      <div>
+                        <p className="font-semibold text-lg">{user?.name}</p>
+                        <Badge variant={myLobby.status === 'pending' ? 'default' : 'secondary'} className="mt-1">
+                          {myLobby.status === 'open' && 'Wachten op speler...'}
+                          {myLobby.status === 'pending' && `${myLobby.guest?.name} wil joinen!`}
+                        </Badge>
                       </div>
                     </div>
+                    <div className="flex flex-col gap-2 items-end">
+                      {myLobby.status === 'pending' && myLobby.guest && (
+                        <div className="flex gap-2">
+                          <Button onClick={handleAccept} size="sm">✓ Accepteren</Button>
+                          <Button onClick={handleDecline} variant="destructive" size="sm">✗</Button>
+                        </div>
+                      )}
+                      <Button variant="outline" onClick={handleCancel}>
+                        Annuleren
+                      </Button>
+                    </div>
                   </div>
-                  <Button
-                    onClick={() => handleJoin(lobby.id)}
-                    disabled={joiningId === lobby.id || isWaitingGuest || (isHost && myLobby?.status !== 'open')}
-                    size="sm"
-                    className='bg-red-700 text-white font-bold p-5 items-center'
-                  >
-                    {joiningId === lobby.id ? 'Bezig...' : 'Speel nu!'}
-                          <ChevronRight/>
-                  </Button>
                 </div>
+              )}
+
+              {/* Beschikbare lobbies van anderen */}
+              {lobbies.map((lobby) => (
+                <div
+                  key={lobby.id}
+                  className="shadow-sm rounded-xl overflow-hidden bg-background dark:bg-sidebar"
+                >
+                  <div className="bg-red-100 dark:bg-red-950 px-4 py-2 flex items-center gap-2">
+                    <Target className="w-4 h-4 text-red-800 dark:text-red-500" />
+                    <p className="font-bold text-xs text-red-800 uppercase dark:text-red-500">
+                      Best of {lobby.best_of} legs - {lobby.start_score}
+                    </p>
+                  </div>
+                  <div className="px-4 py-6 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={lobby.host.avatar ?? `https://api.dicebear.com/7.x/initials/svg?seed=${lobby.host.name}&backgroundColor=b91c1c`}
+                        alt={lobby.host.name}
+                        className="w-12 h-12 rounded-full object-cover"
+                      />
+                      <div>
+                        <p className="font-semibold text-lg">{lobby.host.name}</p>
+                        <div className='flex gap-2 items-center'>
+                          <TrendingUp className="w-4 h-4 text-foreground/70" />
+                          <p className="text-sm font-semibold text-muted-foreground">
+                            Gem. {lobby.host.stats?.average_score
+                              ? Number(lobby.host.stats.average_score).toFixed(2)
+                              : '—'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      onClick={() => handleJoin(lobby.id)}
+                      disabled={joiningId === lobby.id || isWaitingGuest || (isHost && myLobby?.status !== 'open')}
+                      size="sm"
+                      className='bg-red-700 text-white font-bold p-5 items-center'
+                    >
+                      {joiningId === lobby.id ? 'Bezig...' : 'Speel nu!'}
+                      <ChevronRight />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+
+        {/* Stats kolom - 1/3 breedte */}
+        <div className="lg:col-span-1 rounded-xl p-4 h-fit">
+          <div className='bg-sidebar/30 p-4 rounded-xl'>
+            <h3 className='font-bold uppercase text-sm tracking-wide'>Jouw Statistieken</h3>
+            <div className='grid grid-cols-2 gap-3 mt-4'>
+              <div className='flex flex-col gap-1 bg-sidebar rounded p-4'>
+                <p className='text-xs font-semibold uppercase text-muted-foreground tracking-wide'>Gewonnen</p>
+                <p className='text-4xl font-bold font-bebas text-red-800'>{user?.stats?.win_percentage ?? '—'}%</p>
               </div>
-            ))}
+              <div className='flex flex-col gap-1 bg-sidebar rounded p-4'>
+                <p className='text-xs font-semibold uppercase text-muted-foreground tracking-wide'>Gem. Score</p>
+                <p className='text-4xl font-bold font-bebas text-red-800'>
+                  {user?.stats?.average_score ? Number(user.stats.average_score).toFixed(1) : '—'}
+                </p>
+              </div>
+              <div className='flex flex-col gap-1 bg-sidebar rounded p-4 col-span-2 relative'>
+                <p className='text-xs font-semibold uppercase text-muted-foreground tracking-wide'>Totaal 180's</p>
+                <p className='text-4xl font-bold font-bebas text-red-800'>{user?.stats?.total_180s ?? '—'}</p>
+                <Target className="absolute right-4 bottom-4 w-8 h-8 text-muted-foreground/20" />
+              </div>
+            </div>
           </div>
-        )}
+          <div className='flex flex-col gap-4 mt-4 p-6 bg-red-700 rounded-xl'>
+            <Badge className='w-fit'>Nieuw</Badge>
+            <div className='gap-2 flex flex-col'>
+            <h3 className='text-xl font-bold text-white'>DartsZone Toernooien</h3>
+            <p className='text-xs text-white/80'>Doe mee aan spannende toernooien, test je vaardigheden tegen de besten en klim naar de top van het klassement!</p>
+            </div>
+            <Button variant="outline">Bekijk Toernooien</Button>
+          </div>
+        </div>
       </div>
     </div>
   );
