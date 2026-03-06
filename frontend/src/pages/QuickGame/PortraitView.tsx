@@ -1,7 +1,8 @@
 import { GameSettings } from "@/types/GameSettings";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
+import { Delete, Check, Zap, Target } from "lucide-react";
 
 type PortraitProps = {
     settings: GameSettings;
@@ -164,7 +165,6 @@ export default function PortraitView({
             return;
         }
 
-        // Volgende leg: de andere speler begint
         const nextStarter = (legStarter + 1) % settings.players.length;
         setLegStarter(nextStarter);
         setScores([Number(settings.startScore), Number(settings.startScore)]);
@@ -238,7 +238,6 @@ export default function PortraitView({
     }
 
     function handleQuickScore(score: number) {
-        // Bust: score 0 = beurt wisselen zonder punten af te trekken
         if (score === 0) {
             setInput("Bust");
             setTimeout(() => {
@@ -302,11 +301,19 @@ export default function PortraitView({
         }, 500);
     }
 
+    function handleBust() {
+        const throwEntry = { player: currentPlayer, score: 0 };
+        const updatedHistory = [...history, throwEntry];
+        setHistory(updatedHistory);
+        setMatchHistory(prev => [...prev, throwEntry]);
+        setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+    }
+
     function getLegAverage(playerIndex: number) {
         const start = Number(settings.startScore);
         const scored = start - scores[playerIndex];
         const dartsThrown = history.filter(h => h.player === playerIndex).length * 3;
-        if (dartsThrown === 0) return 0;
+        if (dartsThrown === 0) return "0.00";
         return ((scored / dartsThrown) * 3).toFixed(2);
     }
 
@@ -327,7 +334,8 @@ export default function PortraitView({
     }, [currentPlayer]);
 
     return (
-        <div className="flex flex-col w-full p-3 gap-3 h-[calc(100dvh-5rem)] relative overflow-hidden">
+        // max-w-full + overflow-x-hidden op de root voorkomt horizontale scroll
+        <div className="flex flex-col w-full max-w-full p-3 gap-3 h-[calc(100dvh-5rem)] relative overflow-x-hidden overflow-y-hidden">
 
             {/* CHECKOUT MODAL */}
             {checkoutPending && (
@@ -347,8 +355,8 @@ export default function PortraitView({
                                         onClick={() => !isDisabled && handleCheckoutConfirm(n)}
                                         disabled={isDisabled}
                                         className={`w-20 h-20 rounded-xl text-3xl font-bold transition-all ${isDisabled
-                                                ? "bg-muted text-muted-foreground opacity-40 cursor-not-allowed"
-                                                : "bg-primary text-primary-foreground hover:opacity-90 active:scale-95"
+                                            ? "bg-muted text-muted-foreground opacity-40 cursor-not-allowed"
+                                            : "bg-primary text-primary-foreground hover:opacity-90 active:scale-95"
                                             }`}
                                     >
                                         {n}
@@ -363,11 +371,13 @@ export default function PortraitView({
             {/* INPUT OVERLAY */}
             {input && !editing && !checkoutPending && (
                 <div
-                    className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center"
+                    className="absolute left-0 right-0 flex items-center justify-center z-40 pointer-events-none"
                     style={{ top: 0, bottom: Math.max(0, bottomHeight + 30) }}
                 >
-                    <div className={`text-[30vw] font-bold font-mono ${inputError ? "text-red-500" : "text-white"}`}>
-                        {input}
+                    <div className={`bg-black/80 backdrop-blur-sm rounded-2xl px-10 py-6 shadow-2xl border ${inputError ? 'border-red-500' : 'border-white/10'}`}>
+                        <div className={`text-7xl font-black font-mono tracking-widest ${inputError ? "text-red-400" : "text-white"}`}>
+                            {input}
+                        </div>
                     </div>
                 </div>
             )}
@@ -378,12 +388,11 @@ export default function PortraitView({
                     className="absolute left-0 right-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg"
                     style={{ top: 0, bottom: Math.max(0, bottomHeight + 30) }}
                 >
-                    <div className="bg-white dark:bg-gray-900 p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
-                        <h2 className="text-xl font-bold mb-4">Nieuwe score ingeven</h2>
-                        <p className="text-lg mb-2">Huidige waarde: <b>{history[editing.index]?.score ?? "-"}</b></p>
-                        <p className="text-gray-500 mb-6">Tik een nieuwe score in op het toetsenbord en druk op OK.</p>
-                        <p className="text-4xl font-bold mb-4 bg-backgroundMuted py-4">{input || 0}</p>
-                        <div className="flex justify-between">
+                    <div className="bg-background border p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
+                        <h2 className="text-xl font-bold mb-4">Score aanpassen</h2>
+                        <p className="text-muted-foreground mb-2">Huidige waarde: <b>{history[editing.index]?.score ?? "-"}</b></p>
+                        <p className="text-4xl font-bold mb-4 bg-muted py-4 rounded-xl">{input || "0"}</p>
+                        <div className="flex justify-between gap-2">
                             <Button variant="ghost" onClick={() => { setEditing(null); setInput(""); }}>Annuleren</Button>
                             <Button onClick={handleSubmit}>Bevestigen</Button>
                         </div>
@@ -392,78 +401,135 @@ export default function PortraitView({
             )}
 
             {/* SCOREBORD */}
-            <div className="flex flex-row gap-3 w-full shrink-0">
-                {settings.players.map((player, index) => (
-                    <div
-                        key={index}
-                        className={`bg-secondary rounded-xl shadow p-3 flex flex-col gap-1 w-full ${index === currentPlayer ? "bg-red-700" : ""
+            {/* min-w-0 op de row + op elke kaart zodat ze nooit buiten hun helft groeien */}
+            <div className="flex flex-row gap-3 w-full min-w-0 shrink-0">
+                {settings.players.map((player, index) => {
+                    const isActive = index === currentPlayer;
+                    return (
+                        <div
+                            key={index}
+                            className={`relative rounded-2xl p-3 flex flex-col gap-1 min-w-0 flex-1 transition-all overflow-hidden ${
+                                isActive
+                                    ? "bg-red-600 text-white shadow-lg shadow-red-600/30"
+                                    : "bg-muted/50 text-foreground"
                             }`}
-                    >
-                        <h2 className="text-sm font-bold truncate">{player}</h2>
-                        <div className="flex items-center justify-between">
-                            <p className="text-4xl sm:text-5xl font-bold">{scores[index]}</p>
-                            <p className="text-sm font-semibold bg-primary text-secondary px-3 py-1 rounded">
-                                {legsWon[index]}
+                        >
+                            {isActive && (
+                                <div className="absolute top-3 right-3">
+                                    <Zap className="w-4 h-4 text-white/60" />
+                                </div>
+                            )}
+                            <div className="flex items-center gap-2 min-w-0 pr-6">
+                                <div className="min-w-0 overflow-hidden">
+                                    <p className={`font-bold text-sm truncate ${isActive ? 'text-white' : 'text-foreground'}`}>{player}</p>
+                                    <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
+                                        Legs: {legsWon[index]}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* score kan niet breder worden dan de kaart */}
+                            <p className={`text-5xl font-black tracking-tight leading-none mt-1 truncate ${isActive ? 'text-white' : 'text-foreground'}`}>
+                                {scores[index]}
                             </p>
+
+                            <div className={`flex items-center gap-1 text-xs min-w-0 ${isActive ? 'text-white/70' : 'text-muted-foreground'}`}>
+                                <Target className="w-3 h-3 shrink-0" />
+                                <span className="truncate">Avg: {getLegAverage(index)}</span>
+                            </div>
+
+                            {isActive && (
+                                <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/30 rounded-b-2xl">
+                                    <div
+                                        className="h-full bg-white rounded-b-2xl transition-all"
+                                        style={{ width: `${Math.max(5, 100 - (scores[index] / Number(settings.startScore)) * 100)}%` }}
+                                    />
+                                </div>
+                            )}
                         </div>
-                        <div className="text-gray-500 text-xs">Leg Avg: {getLegAverage(index)}</div>
-                    </div>
-                ))}
+                    );
+                })}
             </div>
 
             {/* HISTORY */}
-            <div className="px-2 rounded-xl flex-1 overflow-y-auto no-scrollbar min-h-0">
-                {Array.from({ length: Math.ceil(history.length / 2) })
-                    .map((_, roundIndex) => roundIndex)
-                    .reverse()
-                    .map((roundIndex) => {
-                        const p1Entry = history[roundIndex * 2];
-                        const p2Entry = history[roundIndex * 2 + 1];
+            <div className="rounded-xl flex-1 overflow-y-auto overflow-x-hidden no-scrollbar min-h-0">
+                {/* Header */}
+                <div className="grid grid-cols-5 px-2 py-2 border-b bg-muted/30 sticky top-0">
+                    <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-left truncate">{settings.players[0].toUpperCase()}</span>
+                    <span className="col-span-1" />
+                    <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-center">RND</span>
+                    <span className="col-span-1" />
+                    <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-right truncate">{settings.players[1]?.toUpperCase()}</span>
+                </div>
 
-                        let p1Score = Number(settings.startScore);
-                        let p2Score = Number(settings.startScore);
+                {history.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-24 gap-2 text-muted-foreground/30">
+                        <Target className="w-8 h-8" />
+                        <p className="text-xs uppercase tracking-widest font-semibold">Match History</p>
+                    </div>
+                ) : (
+                    Array.from({ length: Math.ceil(history.length / 2) })
+                        .map((_, roundIndex) => roundIndex)
+                        .reverse()
+                        .map((roundIndex) => {
+                            const p1Entry = history[roundIndex * 2];
+                            const p2Entry = history[roundIndex * 2 + 1];
 
-                        for (let i = 0; i <= roundIndex * 2 + 1; i++) {
-                            const h = history[i];
-                            if (!h) break;
-                            if (h.player === 0) p1Score -= h.score;
-                            if (h.player === 1) p2Score -= h.score;
-                        }
+                            let p1Score = Number(settings.startScore);
+                            let p2Score = Number(settings.startScore);
 
-                        const darts = (roundIndex + 1) * 3;
+                            for (let i = 0; i <= roundIndex * 2 + 1; i++) {
+                                const h = history[i];
+                                if (!h) break;
+                                if (h.player === 0) p1Score -= h.score;
+                                if (h.player === 1) p2Score -= h.score;
+                            }
 
-                        return (
-                            <div key={roundIndex} className="grid grid-cols-5 gap-1 border-b py-2 text-sm items-center">
-                                <span
-                                    className="text-center text-xl sm:text-2xl cursor-pointer hover:text-blue-500"
-                                    onClick={() => {
-                                        if (!p1Entry || isChallengeMode) return;
-                                        setEditing({ index: roundIndex * 2 });
-                                        setInput("");
-                                    }}
-                                >
-                                    {p1Entry?.score ?? "-"}
-                                </span>
-                                <span className="text-center font-semibold text-xl sm:text-2xl">{p1Score}</span>
-                                <span className="text-center font-semibold text-base text-gray-400">{darts}</span>
-                                <span
-                                    className="text-center text-xl sm:text-2xl cursor-pointer hover:text-blue-500"
-                                    onClick={() => {
-                                        if (!p2Entry || isChallengeMode) return;
-                                        setEditing({ index: roundIndex * 2 + 1 });
-                                        setInput("");
-                                    }}
-                                >
-                                    {p2Entry?.score ?? ""}
-                                </span>
-                                <span className="text-center font-semibold text-xl sm:text-2xl">{p2Entry ? p2Score : ""}</span>
-                            </div>
-                        );
-                    })}
+                            const rnd = roundIndex + 1;
+
+                            return (
+                                <div key={roundIndex} className="grid grid-cols-5 px-2 py-2 border-b items-center hover:bg-muted/20 transition-colors">
+                                    <div className="flex items-center gap-1 min-w-0">
+                                        <span
+                                            className="text-xl font-bold cursor-pointer hover:text-red-500 transition-colors shrink-0"
+                                            onClick={() => {
+                                                if (!p1Entry || isChallengeMode) return;
+                                                setEditing({ index: roundIndex * 2 });
+                                                setInput("");
+                                            }}
+                                        >
+                                            {p1Entry?.score ?? "-"}
+                                        </span>
+                                        <span className="text-sm font-semibold text-muted-foreground truncate">{p1Entry ? p1Score : ""}</span>
+                                    </div>
+                                    <span />
+                                    <div className="flex justify-center">
+                                        <span className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground shrink-0">
+                                            {rnd}
+                                        </span>
+                                    </div>
+                                    <span />
+                                    <div className="flex items-center gap-1 justify-end min-w-0">
+                                        <span className="text-sm font-semibold text-muted-foreground truncate">{p2Entry ? p2Score : ""}</span>
+                                        <span
+                                            className="text-xl font-bold cursor-pointer hover:text-red-500 transition-colors shrink-0"
+                                            onClick={() => {
+                                                if (!p2Entry || isChallengeMode) return;
+                                                setEditing({ index: roundIndex * 2 + 1 });
+                                                setInput("");
+                                            }}
+                                        >
+                                            {p2Entry?.score ?? ""}
+                                        </span>
+                                    </div>
+                                </div>
+                            );
+                        })
+                )}
             </div>
 
             {/* QUICK SCORES + KEYPAD */}
-            <div ref={bottomAreaRef} className="flex flex-col gap-2 shrink-0 relative">
+            <div ref={bottomAreaRef} className="flex flex-col gap-2 shrink-0 relative mt-auto min-w-0">
                 {disabled && (
                     <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center rounded-lg">
                         <div className="text-center">
@@ -473,12 +539,12 @@ export default function PortraitView({
                     </div>
                 )}
 
-                {/* QUICK SCORES */}
-                <div className="flex gap-1">
+                {/* QUICK SCORES — overflow-hidden zodat ze nooit buiten de breedte gaan */}
+                <div className="flex gap-1 border-b pb-2 overflow-hidden">
                     {canCheckout(scores[currentPlayer]) && (
                         <button
-                            onClick={() => handleQuickScore(0)}
-                            className="bg-yellow-100 dark:bg-yellow-950 border border-yellow-600 text-yellow-600 py-3 px-2 rounded-lg font-bold text-xs"
+                            onClick={handleBust}
+                            className="bg-yellow-100 dark:bg-yellow-950 border border-yellow-600 text-yellow-600 py-2 px-2 rounded-lg font-bold text-xs transition-all active:scale-95 shrink-0"
                         >
                             Bust
                         </button>
@@ -489,7 +555,7 @@ export default function PortraitView({
                             <button
                                 key={score}
                                 onClick={() => handleQuickScore(score)}
-                                className="bg-secondary py-2 px-1 rounded-lg font-semibold w-full text-primary text-xs sm:text-sm"
+                                className="bg-muted hover:bg-muted/70 text-foreground py-2 px-1 rounded-lg font-bold w-full text-xs transition-all active:scale-95 min-w-0"
                             >
                                 {score}
                             </button>
@@ -502,8 +568,7 @@ export default function PortraitView({
                                     setInput("");
                                 }, 300);
                             }}
-                            className="bg-green-100 border dark:bg-green-950 dark:text-green-400 border-green-700 text-green-700 py-3 px-2 rounded-lg font-medium text-xs whitespace-nowrap"
-
+                            className="bg-green-100 border dark:bg-green-950 dark:text-green-400 border-green-700 text-green-700 py-2 px-2 rounded-lg font-medium text-xs whitespace-nowrap transition-all active:scale-95 shrink-0"
                         >
                             Shot {scores[currentPlayer]}
                         </button>
@@ -516,14 +581,29 @@ export default function PortraitView({
                         <button
                             key={n}
                             onClick={() => handleNumber(n)}
-                            className="bg-secondary text-primary py-3 rounded-lg text-xl font-bold"
+                            className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-bold transition-all active:scale-95"
                         >
                             {n}
                         </button>
                     ))}
-                    <button onClick={handleDelete} className="bg-red-600 text-white py-3 rounded-lg text-lg font-bold">DEL</button>
-                    <button onClick={() => handleNumber("0")} className="bg-secondary text-primary py-3 rounded-lg text-xl font-bold">0</button>
-                    <button onClick={handleSubmit} className="bg-green-600 text-white py-3 rounded-lg text-lg font-bold">OK</button>
+                    <button
+                        onClick={handleDelete}
+                        className="bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl flex items-center justify-center transition-all active:scale-95"
+                    >
+                        <Delete className="w-5 h-5" />
+                    </button>
+                    <button
+                        onClick={() => handleNumber("0")}
+                        className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-bold transition-all active:scale-95"
+                    >
+                        0
+                    </button>
+                    <button
+                        onClick={handleSubmit}
+                        className="bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl flex items-center justify-center transition-all active:scale-95"
+                    >
+                        <Check className="w-5 h-5" />
+                    </button>
                 </div>
             </div>
         </div>

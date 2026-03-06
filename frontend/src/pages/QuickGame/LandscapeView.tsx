@@ -1,7 +1,9 @@
 import { GameSettings } from "@/types/GameSettings";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button";
+import { Delete, Check, Zap, Target } from "lucide-react";
+import { useSidebar } from "@/components/ui/sidebar";
 
 type LandscapeProps = {
     settings: GameSettings;
@@ -39,14 +41,16 @@ export default function LandscapeView({
     disabled = false,
 }: LandscapeProps) {
     const navigate = useNavigate();
-
     const legsToWin = Math.ceil(Number(settings.bestOf) / 2);
 
     const [editing, setEditing] = useState<{ index: number } | null>(null);
+    const [editInput, setEditInput] = useState("");
     const impossibleScores = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     const [inputError, setInputError] = useState(false);
     const [legsHistory, setLegsHistory] = useState<any[]>([]);
     const [matchHistory, setMatchHistory] = useState<any[]>([]);
+    const [matchStartTime] = useState<number>(Date.now());
+    const [elapsed, setElapsed] = useState(0);
 
     const [checkoutPending, setCheckoutPending] = useState<{
         score: number;
@@ -54,10 +58,23 @@ export default function LandscapeView({
     } | null>(null);
 
     const throwableScores = new Set<number>([
-        1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,
-        21,22,24,25,26,27,28,30,32,33,34,36,38,39,40,
-        42,45,48,50,51,54,57,60,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+        21, 22, 24, 25, 26, 27, 28, 30, 32, 33, 34, 36, 38, 39, 40,
+        42, 45, 48, 50, 51, 54, 57, 60,
     ]);
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setElapsed(Math.floor((Date.now() - matchStartTime) / 1000));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    function formatTime(seconds: number) {
+        const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const s = (seconds % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+    }
 
     function canFinishIn1(score: number): boolean {
         return (score >= 2 && score <= 40 && score % 2 === 0) || score === 50;
@@ -92,9 +109,7 @@ export default function LandscapeView({
         const start = Number(settings.startScore);
         const newScores = Array(settings.players.length).fill(start) as number[];
         for (const h of updatedHistory) {
-            if (h.player in newScores) {
-                newScores[h.player] -= h.score;
-            }
+            if (h.player in newScores) newScores[h.player] -= h.score;
         }
         return newScores;
     }
@@ -105,19 +120,24 @@ export default function LandscapeView({
         const updatedHistory = [...history];
         updatedHistory[historyIndex] = { ...updatedHistory[historyIndex], score: newScore };
         setHistory(updatedHistory);
-        const recalculatedScores = recalcScoresFromHistory(updatedHistory);
-        setScores(recalculatedScores);
+        setScores(recalcScoresFromHistory(updatedHistory));
     }
 
     function handleNumber(n: string) {
         setInputError(false);
-        if (input.length < 3) {
-            setInput(input + n);
+        if (editing) {
+            if (editInput.length < 3) setEditInput(editInput + n);
+            return;
         }
+        if (input.length < 3) setInput(input + n);
     }
 
     function handleDelete() {
         setInputError(false);
+        if (editing) {
+            setEditInput(editInput.slice(0, -1));
+            return;
+        }
         setInput(input.slice(0, -1));
     }
 
@@ -156,7 +176,6 @@ export default function LandscapeView({
             return;
         }
 
-        // Volgende leg: de andere speler begint
         const nextStarter = (legStarter + 1) % settings.players.length;
         setLegStarter(nextStarter);
         setScores([Number(settings.startScore), Number(settings.startScore)]);
@@ -167,23 +186,18 @@ export default function LandscapeView({
 
     function handleSubmit() {
         if (editing !== null) {
-            if (input === "") return;
-            const newScore = Number(input);
+            if (editInput === "") return;
+            const newScore = Number(editInput);
             if (isNaN(newScore) || newScore < 0 || newScore > 180) return;
             updateThrow(editing.index, newScore);
             setEditing(null);
-            setInput("");
+            setEditInput("");
             return;
         }
 
         const score = Number(input);
 
-        if (
-            input === "" ||
-            score > 180 ||
-            score > scores[currentPlayer] ||
-            impossibleScores.includes(score)
-        ) {
+        if (input === "" || score > 180 || score > scores[currentPlayer] || impossibleScores.includes(score)) {
             setInputError(true);
             return;
         }
@@ -235,7 +249,6 @@ export default function LandscapeView({
     }
 
     function handleQuickScore(score: number) {
-        // Bust: score 0 = beurt wisselen zonder punten af te trekken
         if (score === 0) {
             setInput("Bust");
             setTimeout(() => {
@@ -291,9 +304,7 @@ export default function LandscapeView({
         const throwEntry = { player: currentPlayer, score };
         const updatedHistory = [...history, throwEntry];
         setHistory(updatedHistory);
-
-        const updatedMatchHistory = [...matchHistory, throwEntry];
-        setMatchHistory(updatedMatchHistory);
+        setMatchHistory([...matchHistory, throwEntry]);
 
         setTimeout(() => {
             setCurrentPlayer((currentPlayer + 1) % settings.players.length);
@@ -305,8 +316,12 @@ export default function LandscapeView({
         const start = Number(settings.startScore);
         const scored = start - scores[playerIndex];
         const dartsThrown = history.filter(h => h.player === playerIndex).length * 3;
-        if (dartsThrown === 0) return 0;
+        if (dartsThrown === 0) return "0.00";
         return ((scored / dartsThrown) * 3).toFixed(2);
+    }
+
+    function getTotalDarts() {
+        return history.length * 3;
     }
 
     function throwBotScore() {
@@ -315,32 +330,31 @@ export default function LandscapeView({
         let score = avg + variation;
         score = Math.max(0, Math.min(180, score));
         score = Math.min(score, scores[currentPlayer]);
-        if (impossibleScores.includes(score)) {
-            score -= 1;
-        }
+        if (impossibleScores.includes(score)) score -= 1;
         handleQuickScore(score);
     }
 
     useEffect(() => {
         if (settings.players[currentPlayer] !== "DartBot") return;
-        const timer = setTimeout(() => {
-            throwBotScore();
-        }, 600);
+        const timer = setTimeout(() => throwBotScore(), 600);
         return () => clearTimeout(timer);
     }, [currentPlayer]);
 
-    return (
-        <div className="flex flex-row w-full h-full p-4 gap-6">
+    const quickPresets = [45, 57, 60, 100, 140, 180];
+    const { open, isMobile } = useSidebar();
 
+    return (
+        <div
+            className="flex flex-row ml-1 h-[calc(100vh-6rem)] overflow-hidden"
+            style={{ width: isMobile ? '100vw' : open ? 'calc(100vw - 17rem)' : 'calc(100vw - 5rem)' }}
+        >
             {/* CHECKOUT MODAL */}
             {checkoutPending && (
                 <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                     <div className="bg-background border border-border rounded-2xl shadow-2xl w-full max-w-sm p-8 text-center">
                         <div className="text-5xl mb-4">🎯</div>
                         <h2 className="text-2xl font-bold mb-2">Uitgegooid!</h2>
-                        <p className="text-muted-foreground mb-6">
-                            Met hoeveel pijlen heb je uitgesmeten?
-                        </p>
+                        <p className="text-muted-foreground mb-6">Met hoeveel pijlen heb je uitgesmeten?</p>
                         <div className="flex gap-3 justify-center">
                             {[1, 2, 3].map((n) => {
                                 const isDisabled =
@@ -351,11 +365,10 @@ export default function LandscapeView({
                                         key={n}
                                         onClick={() => !isDisabled && handleCheckoutConfirm(n)}
                                         disabled={isDisabled}
-                                        className={`w-20 h-20 rounded-xl text-3xl font-bold transition-all ${
-                                            isDisabled
-                                                ? "bg-muted text-muted-foreground opacity-40 cursor-not-allowed"
-                                                : "bg-primary text-primary-foreground hover:opacity-90 active:scale-95"
-                                        }`}
+                                        className={`w-20 h-20 rounded-xl text-3xl font-bold transition-all ${isDisabled
+                                            ? "bg-muted text-muted-foreground opacity-40 cursor-not-allowed"
+                                            : "bg-primary text-primary-foreground hover:opacity-90 active:scale-95"
+                                            }`}
                                     >
                                         {n}
                                     </button>
@@ -366,190 +379,267 @@ export default function LandscapeView({
                 </div>
             )}
 
-            <div className="flex flex-col w-2/3 justify-between h-[calc(100vh-6rem)] relative">
-                {input && !editing && !checkoutPending && (
-                    <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg">
-                        <div className={`text-[20rem] font-bold font-mono ${inputError ? "text-red-500" : "text-white"}`}>
-                            {input}
-                        </div>
-                    </div>
-                )}
+            {/* LEFT — PLAYER CARDS + HISTORY (2/3) */}
+            <div className="relative flex flex-col w-2/3 overflow-hidden border-r">
 
-                <div className="mb-4">
-                    <h2 className="text-xl font-bold text-center">BO{settings.bestOf}</h2>
-                </div>
-
-                <div className="flex gap-4">
-                    {settings.players.map((player, index) => (
-                        <div
-                            key={index}
-                            className={`rounded-xl shadow p-6 flex flex-col gap-4 w-full ${index === currentPlayer ? "bg-red-600" : "bg-secondary"}`}
-                        >
-                            <h2 className="text-2xl font-bold">{player}</h2>
-
-                            <div className="flex items-center justify-between">
-                                <p className="text-7xl font-bold">{scores[index]}</p>
-                                <p className="text-3xl font-semibold bg-primary text-secondary px-4 py-1 rounded">
-                                    {legsWon[index]}
-                                </p>
-                            </div>
-
-                            <div className="text-gray-500 text-sm">
-                                Leg Avg: {getLegAverage(index)}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-
+                {/* EDITING MODAL — alleen over linker kolom */}
                 {editing && (
-                    <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center rounded-lg">
-                        <div className="bg-white dark:bg-sidebar p-6 rounded-xl shadow-xl w-80 text-center pointer-events-auto">
-                            <h2 className="text-xl font-bold mb-4">
-                                Nieuwe score ingeven via toetsenbord
-                            </h2>
-                            <p className="text-lg mb-2">
+                    <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center">
+                        <div className="bg-background border p-6 rounded-xl shadow-xl w-80 text-center">
+                            <h2 className="text-xl font-bold mb-4">Score aanpassen</h2>
+                            <p className="text-muted-foreground mb-2">
                                 Huidige waarde: <b>{history[editing.index]?.score ?? "-"}</b>
                             </p>
-                            <p className="text-gray-500 mb-6">
-                                Tik een nieuwe score in op het toetsenbord rechts en druk op OK.
+                            <p className="text-4xl font-bold mb-4 bg-muted py-4 rounded-xl">
+                                {editInput || "0"}
                             </p>
-                            <p className="text-4xl font-bold mb-4 bg-backgroundMuted py-4 rounded-xl">
-                                {input || 0}
-                            </p>
-                            <div className="flex justify-between">
-                                <Button
-                                    className="px-4 py-2 rounded"
-                                    variant="ghost"
-                                    onClick={() => {
-                                        setEditing(null);
-                                        setInput("");
-                                    }}
-                                >
+                            <div className="flex justify-between gap-2">
+                                <Button variant="ghost" onClick={() => { setEditing(null); setEditInput(""); }}>
                                     Annuleren
                                 </Button>
-                                <Button className="px-4 py-2" onClick={handleSubmit}>
-                                    Bevestigen
-                                </Button>
+                                <Button onClick={handleSubmit}>Bevestigen</Button>
                             </div>
                         </div>
                     </div>
                 )}
 
-                <div className="h-full p-4 overflow-y-auto no-scrollbar">
-                    {Array.from({ length: Math.ceil(history.length / 2) })
-                        .map((_, roundIndex) => roundIndex)
-                        .reverse()
-                        .map((roundIndex) => {
-                            const p1Entry = history[roundIndex * 2];
-                            const p2Entry = history[roundIndex * 2 + 1];
-
-                            let p1Score = Number(settings.startScore);
-                            let p2Score = Number(settings.startScore);
-
-                            for (let i = 0; i <= roundIndex * 2 + 1; i++) {
-                                const h = history[i];
-                                if (!h) break;
-                                if (h.player === 0) p1Score -= h.score;
-                                if (h.player === 1) p2Score -= h.score;
-                            }
-
-                            const darts = (roundIndex + 1) * 3;
-
-                            return (
-                                <div
-                                    key={roundIndex}
-                                    className="grid grid-cols-5 gap-2 border-b py-4 text-sm items-center"
-                                >
-                                    <span
-                                        className="text-center text-5xl cursor-pointer hover:text-red-600"
-                                        onClick={() => {
-                                            if (!p1Entry || isChallengeMode) return;
-                                            setEditing({ index: roundIndex * 2 });
-                                            setInput("");
-                                        }}
-                                    >
-                                        {p1Entry?.score ?? "-"}
-                                    </span>
-                                    <span className="text-center font-semibold text-5xl">{p1Score}</span>
-                                    <span className="text-center font-semibold text-4xl text-gray-300 dark:text-gray-700">{darts}</span>
-                                    <span
-                                        className="text-center text-5xl cursor-pointer hover:text-red-600"
-                                        onClick={() => {
-                                            if (!p2Entry || isChallengeMode) return;
-                                            setEditing({ index: roundIndex * 2 + 1 });
-                                            setInput("");
-                                        }}
-                                    >
-                                        {p2Entry?.score ?? ""}
-                                    </span>
-                                    <span className="text-center font-semibold text-5xl">
-                                        {p2Entry ? p2Score : ""}
-                                    </span>
+                {/* Player cards */}
+                <div className="flex flex-row gap-3 p-4 border-b bg-background">
+                    {settings.players.map((player, index) => {
+                        const isActive = index === currentPlayer;
+                        return (
+                            <div
+                                key={index}
+                                className={`relative rounded-2xl p-4 flex flex-col gap-2 transition-all overflow-hidden flex-1 ${isActive
+                                    ? "bg-red-600 text-white shadow-lg shadow-red-600/30"
+                                    : "bg-muted/50 text-foreground"
+                                    }`}
+                            >
+                                {isActive && (
+                                    <div className="absolute top-3 right-3">
+                                        <Zap className="w-4 h-4 text-white/60" />
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-3">
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${isActive ? 'bg-white/20 text-white' : 'bg-muted text-foreground'}`}>
+                                        {player.charAt(0).toUpperCase()}
+                                    </div>
+                                    <div>
+                                        <p className={`font-bold text-sm ${isActive ? 'text-white' : 'text-foreground'}`}>{player}</p>
+                                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
+                                            Legs: {legsWon[index]}
+                                        </span>
+                                    </div>
                                 </div>
-                            );
-                        })}
+
+                                <p className={`text-6xl font-black tracking-tight leading-none mt-1 ${isActive ? 'text-white' : 'text-foreground'}`}>
+                                    {scores[index]}
+                                </p>
+
+                                <div className={`flex items-center gap-1 text-xs ${isActive ? 'text-white/70' : 'text-muted-foreground'}`}>
+                                    <Target className="w-3 h-3" />
+                                    <span>Avg: {getLegAverage(index)}</span>
+                                </div>
+
+                                {isActive && (
+                                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/30 rounded-b-2xl">
+                                        <div
+                                            className="h-full bg-white rounded-b-2xl transition-all"
+                                            style={{ width: `${Math.max(5, 100 - (scores[index] / Number(settings.startScore)) * 100)}%` }}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
 
-                <div className="flex gap-2 justify-between">
-                    {!disabled && canCheckout(scores[currentPlayer]) && (
-                        <button
-                            onClick={() => handleQuickScore(0)}
-                            className="bg-yellow-100 dark:bg-yellow-950 border border-yellow-600 text-yellow-600 py-4 px-6 rounded-lg font-bold text-md"
-                        >
-                            Bust
-                        </button>
-                    )}
-                    {!disabled && [45, 57, 60, 85, 100, 140, 180]
-                        .filter(score => score <= scores[currentPlayer])
-                        .map((score) => (
-                            <button
-                                key={score}
-                                onClick={() => handleQuickScore(score)}
-                                className="bg-secondary py-4 px-4 rounded-lg font-semibold w-full text-primary"
-                            >
-                                {score}
-                            </button>
-                        ))}
-                    {!disabled && canCheckout(scores[currentPlayer]) && (
-                        <button
-                            onClick={() => {
-                                setTimeout(() => {
-                                    setCheckoutPending({ score: scores[currentPlayer], isQuickScore: true });
-                                    setInput("");
-                                }, 300);
-                            }}
-                            className="bg-green-100 border dark:bg-green-950 dark:text-green-400 border-green-700 text-green-700 py-4 px-4 rounded-lg font-medium text-md whitespace-nowrap"
-                        >
-                            Shot {scores[currentPlayer]}
-                        </button>
-                    )}
+                {/* HISTORY TABLE */}
+                <div className="flex flex-col flex-1 overflow-hidden">
+                    <div className="grid grid-cols-5 px-4 py-3 border-b bg-muted/30">
+                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-left truncate">{settings.players[0].toUpperCase()}</span>
+                        <span className="col-span-1" />
+                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-center">RND</span>
+                        <span className="col-span-1" />
+                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-right truncate">{settings.players[1].toUpperCase()}</span>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto no-scrollbar">
+                        {history.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground/30">
+                                <Target className="w-12 h-12" />
+                                <p className="text-xs uppercase tracking-widest font-semibold">Match History</p>
+                            </div>
+                        ) : (
+                            Array.from({ length: Math.ceil(history.length / 2) })
+                                .map((_, roundIndex) => roundIndex)
+                                .reverse()
+                                .map((roundIndex) => {
+                                    const p1Entry = history[roundIndex * 2];
+                                    const p2Entry = history[roundIndex * 2 + 1];
+
+                                    let p1Score = Number(settings.startScore);
+                                    let p2Score = Number(settings.startScore);
+
+                                    for (let i = 0; i <= roundIndex * 2 + 1; i++) {
+                                        const h = history[i];
+                                        if (!h) break;
+                                        if (h.player === 0) p1Score -= h.score;
+                                        if (h.player === 1) p2Score -= h.score;
+                                    }
+
+                                    const rnd = roundIndex + 1;
+
+                                    return (
+                                        <div key={roundIndex} className="grid grid-cols-5 px-4 py-3 border-b items-center hover:bg-muted/20 transition-colors">
+                                            <div className="flex items-center gap-3">
+                                                <span
+                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                                                    onClick={() => {
+                                                        if (!p1Entry || isChallengeMode) return;
+                                                        setEditing({ index: roundIndex * 2 });
+                                                        setEditInput("");
+                                                    }}
+                                                >
+                                                    {p1Entry?.score ?? "-"}
+                                                </span>
+                                                <span className="text-lg font-semibold text-muted-foreground">{p1Entry ? p1Score : ""}</span>
+                                            </div>
+                                            <span />
+                                            <div className="flex justify-center">
+                                                <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground">
+                                                    {rnd}
+                                                </span>
+                                            </div>
+                                            <span />
+                                            <div className="flex items-center gap-3 justify-end">
+                                                <span className="text-lg font-semibold text-muted-foreground">{p2Entry ? p2Score : ""}</span>
+                                                <span
+                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                                                    onClick={() => {
+                                                        if (!p2Entry || isChallengeMode) return;
+                                                        setEditing({ index: roundIndex * 2 + 1 });
+                                                        setEditInput("");
+                                                    }}
+                                                >
+                                                    {p2Entry?.score ?? ""}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    );
+                                })
+                        )}
+                    </div>
+
+                    {/* Quick presets — onder history */}
+                    <div className="px-4 py-3 border-t">
+                        <div className="flex items-center gap-2">
+                            {canCheckout(scores[currentPlayer]) && (
+                                <button
+                                    onClick={() => {
+                                        const throwEntry = { player: currentPlayer, score: 0 };
+                                        const updatedHistory = [...history, throwEntry];
+                                        setHistory(updatedHistory);
+                                        setMatchHistory(prev => [...prev, throwEntry]);
+                                        setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+                                    }}
+                                    className="bg-yellow-100 dark:bg-yellow-950 border border-yellow-600 text-yellow-600 rounded-lg py-2 text-sm font-bold transition-all active:scale-95 px-3 w-full"
+                                >
+                                    Bust
+                                </button>
+                            )}
+                            {quickPresets.filter(s => s <= scores[currentPlayer]).map((score) => (
+                                <button
+                                    key={score}
+                                    onClick={() => handleQuickScore(score)}
+                                    className="bg-muted hover:bg-muted/70 text-foreground rounded-lg py-2 text-sm font-bold transition-all active:scale-95 w-full"
+                                >
+                                    {score}
+                                </button>
+                            ))}
+                            {canCheckout(scores[currentPlayer]) && (
+                                <button
+                                    onClick={() => {
+                                        setCheckoutPending({ score: scores[currentPlayer], isQuickScore: true });
+                                        setInput("");
+                                    }}
+                                    className="bg-green-100 dark:bg-green-950 border border-green-700 text-green-700 dark:text-green-400 rounded-lg py-2 text-sm font-bold transition-all active:scale-95 px-3 w-full"
+                                >
+                                    Shot {scores[currentPlayer]}
+                                </button>
+                            )}
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            {/* RECHTERKOLOM — TOETSENBORD */}
-            <div className="flex flex-col w-1/3 items-center justify-between h-[calc(100vh-6rem)] relative">
+            {/* RIGHT — NUMPAD (1/3) */}
+            <div className="flex flex-col w-1/3 p-4 gap-3 border-l bg-background relative">
                 {disabled && (
-                    <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center rounded-lg">
+                    <div className="absolute inset-0 bg-background/90 backdrop-blur-sm z-50 flex items-center justify-center rounded-lg">
                         <div className="text-center">
-                            <p className="text-xl font-bold">Niet jouw beurt</p>
-                            <p className="text-sm text-muted-foreground mt-2">Wachten op tegenstander...</p>
+                            <p className="text-lg font-bold">Niet jouw beurt</p>
+                            <p className="text-sm text-muted-foreground mt-1">Wachten op tegenstander...</p>
                         </div>
                     </div>
                 )}
 
-                <div className="grid grid-cols-3 gap-2 w-full h-full">
+                {/* Score display */}
+                <div>
+                    <div className={`rounded-xl border-2 py-3 px-4 text-center transition-all ${inputError ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-border bg-muted/30'}`}>
+                        <span className={`text-4xl font-black tracking-widest font-mono ${input ? 'text-foreground' : 'text-muted-foreground/30'}`}>
+                            {input ? input.padStart(3, '\u00A0') : '000'}
+                        </span>
+                    </div>
+                </div>
+
+                {/* Numpad */}
+                <div className="grid grid-cols-3 gap-2 flex-1">
                     {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
                         <button
                             key={n}
                             onClick={() => handleNumber(n)}
-                            className="bg-secondary text-primary py-4 rounded-lg text-2xl font-bold"
+                            className="bg-muted hover:bg-muted/70 text-foreground rounded-xl text-2xl font-bold transition-all active:scale-95 flex items-center justify-center flex-1"
                         >
                             {n}
                         </button>
                     ))}
-                    <button onClick={handleDelete} className="bg-red-600 text-white py-4 rounded-lg text-xl font-bold">DEL</button>
-                    <button onClick={() => handleNumber("0")} className="bg-secondary text-primary py-4 rounded-lg text-2xl font-bold">0</button>
-                    <button onClick={handleSubmit} className="bg-green-600 text-white py-4 rounded-lg text-xl font-bold">OK</button>
+                    <button
+                        onClick={handleDelete}
+                        className="bg-red-600 hover:bg-red-700 text-white rounded-xl flex items-center justify-center transition-all active:scale-95 flex-1"
+                    >
+                        <Delete className="w-5 h-5" />
+                    </button>
+                    <button
+                        onClick={() => handleNumber("0")}
+                        className="bg-muted hover:bg-muted/70 text-foreground rounded-xl text-2xl font-bold transition-all active:scale-95 flex-1"
+                    >
+                        0
+                    </button>
+                    <button
+                        onClick={handleSubmit}
+                        className="bg-green-600 hover:bg-green-700 text-white rounded-xl flex items-center justify-center transition-all active:scale-95 flex-1"
+                    >
+                        <Check className="w-5 h-5" />
+                    </button>
+                </div>
+
+                {/* Match info */}
+                <div className="border-t pt-3 space-y-1.5 mt-auto">
+                    <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">Match Duration</span>
+                        <span className="font-semibold">{formatTime(elapsed)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                        <span className="text-muted-foreground">Total Darts</span>
+                        <span className="font-semibold">{getTotalDarts()} Throws</span>
+                    </div>
+                    <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div
+                            className="h-full bg-red-600 rounded-full transition-all"
+                            style={{ width: `${Math.min(100, (getTotalDarts() / 60) * 100)}%` }}
+                        />
+                    </div>
                 </div>
             </div>
         </div>
