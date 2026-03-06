@@ -21,6 +21,7 @@ import {
     SidebarMenuItem,
     SidebarHeader,
     SidebarFooter,
+    useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -31,84 +32,45 @@ import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
 
 const menuHomeItems = [
-    {
-        title: "Dashboard",
-        url: "/dashboard",
-        icon: Home,
-    },
-    {
-        title: "Quick Game",
-        url: "/quick-game",
-        icon: Target,
-    },
-    {
-        title: "Toernooien",
-        url: "/tournaments",
-        icon: Trophy,
-    },
+    { title: "Dashboard", url: "/dashboard", icon: Home },
+    { title: "Quick Game", url: "/quick-game", icon: Target },
+    { title: "Toernooien", url: "/tournaments", icon: Trophy },
 ];
 
 const menuOnlineItems = [
-    {
-        title: "Online spelen",
-        url: "/online",
-        icon: Handshake,
-    },
-    {
-        title: "Vrienden",
-        url: "/friends",
-        icon: Users,
-    },
+    { title: "Online spelen", url: "/online", icon: Handshake },
+    { title: "Vrienden", url: "/friends", icon: Users },
 ];
 
 const menuProfileItems = [
-    {
-        title: "Statistieken",
-        url: "/statistics",
-        icon: BarChart3,
-    },
-    {
-        title: "Profiel",
-        url: "/profile",
-        icon: User,
-    },
-    {
-        title: "Instellingen",
-        url: "/settings",
-        icon: Settings,
-    },
+    { title: "Statistieken", url: "/statistics", icon: BarChart3 },
+    { title: "Profiel", url: "/profile", icon: User },
+    { title: "Instellingen", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const { setOpenMobile } = useSidebar();
+
+    const handleNavigate = (url: string) => {
+        navigate(url);
+        setOpenMobile(false);
+    };
 
     const handleLogout = async () => {
         await logout();
         navigate("/login");
+        setOpenMobile(false);
     };
 
     return (
         <Sidebar collapsible="icon">
             <SidebarHeader className="px-3 h-16 flex items-left justify-center">
                 <div className="flex items-center gap-2">
-                      {/* Light mode logo */}
-                    <img
-                        className="w-32 group-data-[collapsible=icon]:hidden dark:hidden"
-                        src={logo}
-                        alt="DartsZone Logo"
-                    />
-                    {/* Dark mode logo */}
-                    <img
-                        className="w-32 group-data-[collapsible=icon]:hidden hidden dark:block"
-                        src={logoWhite} 
-                        alt="DartsZone Logo"
-                    />
-                     <img
-                        className="hidden w-32 group-data-[collapsible=icon]:block dark:hidden"
-                        src={icon}
-                        alt="DartsZone icon"
-                    />
+                    <img className="w-32 group-data-[collapsible=icon]:hidden dark:hidden" src={logo} alt="DartsZone Logo" />
+                    <img className="w-32 group-data-[collapsible=icon]:hidden hidden dark:block" src={logoWhite} alt="DartsZone Logo" />
+                    <img className="hidden w-32 group-data-[collapsible=icon]:block dark:hidden" src={icon} alt="DartsZone icon" />
                 </div>
             </SidebarHeader>
 
@@ -119,7 +81,7 @@ export function AppSidebar() {
                         <SidebarMenu className="group-data-[collapsible=icon]:items-center">
                             {menuHomeItems.map((item) => (
                                 <SidebarMenuItem key={item.title}>
-                                    <SidebarMenuButton tooltip={item.title} onClick={() => navigate(item.url)}>
+                                    <SidebarMenuButton tooltip={item.title} onClick={() => handleNavigate(item.url)}>
                                         <item.icon />
                                         <span>{item.title}</span>
                                     </SidebarMenuButton>
@@ -135,7 +97,7 @@ export function AppSidebar() {
                         <SidebarMenu className="group-data-[collapsible=icon]:items-center">
                             {menuOnlineItems.map((item) => (
                                 <SidebarMenuItem key={item.title}>
-                                    <SidebarMenuButton tooltip={item.title} onClick={() => navigate(item.url)}>
+                                    <SidebarMenuButton tooltip={item.title} onClick={() => handleNavigate(item.url)}>
                                         <item.icon />
                                         <span>{item.title}</span>
                                     </SidebarMenuButton>
@@ -151,7 +113,7 @@ export function AppSidebar() {
                         <SidebarMenu className="group-data-[collapsible=icon]:items-center">
                             {menuProfileItems.map((item) => (
                                 <SidebarMenuItem key={item.title}>
-                                    <SidebarMenuButton tooltip={item.title} onClick={() => navigate(item.url)}>
+                                    <SidebarMenuButton tooltip={item.title} onClick={() => handleNavigate(item.url)}>
                                         <item.icon />
                                         <span>{item.title}</span>
                                     </SidebarMenuButton>
@@ -167,13 +129,8 @@ export function AppSidebar() {
                     <SidebarMenuItem>
                         <SidebarMenuButton tooltip={user?.name ?? ""} className="h-auto py-1.5 group-data-[collapsible=icon]:!pl-1 items-start">
                             <Avatar className="shrink-0 w-6 h-6">
-                                <AvatarImage
-                                    src={user?.avatar ?? undefined}
-                                    alt="User Avatar"
-                                />
-                                <AvatarFallback>
-                                    {user?.name?.charAt(0).toUpperCase()}
-                                </AvatarFallback>
+                                <AvatarImage src={user?.avatar ?? undefined} alt="User Avatar" />
+                                <AvatarFallback>{user?.name?.charAt(0).toUpperCase()}</AvatarFallback>
                             </Avatar>
                             <div className="flex flex-col w-full gap-2 min-w-0">
                                 <p className="font-medium truncate">{user?.name}</p>
