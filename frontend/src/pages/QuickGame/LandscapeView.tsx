@@ -343,6 +343,63 @@ export default function LandscapeView({
     const quickPresets = [45, 57, 60, 100, 140, 180];
     const { open, isMobile } = useSidebar();
 
+    const p0Throws = history
+        .map((entry, histIndex) => ({ ...entry, histIndex }))
+        .filter(e => e.player === 0);
+    const p1Throws = history
+        .map((entry, histIndex) => ({ ...entry, histIndex }))
+        .filter(e => e.player === 1);
+    const maxRounds = Math.max(p0Throws.length, p1Throws.length);
+    const start = Number(settings.startScore);
+
+    const historyRows = Array.from({ length: maxRounds })
+        .map((_, i) => i)
+        .reverse()
+        .map((roundIndex) => {
+            const p0 = p0Throws[roundIndex];
+            const p1 = p1Throws[roundIndex];
+            const r0 = p0 ? start - p0Throws.slice(0, roundIndex + 1).reduce((s, t) => s + t.score, 0) : null;
+            const r1 = p1 ? start - p1Throws.slice(0, roundIndex + 1).reduce((s, t) => s + t.score, 0) : null;
+
+            return (
+                <div key={roundIndex} className="grid grid-cols-5 px-4 py-3 border-b items-center hover:bg-muted/20 transition-colors">
+                    <div className="flex items-center gap-3">
+                        <span
+                            className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                            onClick={() => {
+                                if (!p0 || isChallengeMode) return;
+                                setEditing({ index: p0.histIndex });
+                                setEditInput("");
+                            }}
+                        >
+                            {p0?.score ?? ""}
+                        </span>
+                        <span className="text-lg font-semibold text-muted-foreground">{r0 ?? ""}</span>
+                    </div>
+                    <span />
+                    <div className="flex justify-center">
+                        <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground">
+                            {roundIndex + 1}
+                        </span>
+                    </div>
+                    <span />
+                    <div className="flex items-center gap-3 justify-end">
+                        <span className="text-lg font-semibold text-muted-foreground">{r1 ?? ""}</span>
+                        <span
+                            className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                            onClick={() => {
+                                if (!p1 || isChallengeMode) return;
+                                setEditing({ index: p1.histIndex });
+                                setEditInput("");
+                            }}
+                        >
+                            {p1?.score ?? ""}
+                        </span>
+                    </div>
+                </div>
+            );
+        });
+
     return (
         <div
             className="flex flex-row ml-1 h-[calc(100vh-6rem)] overflow-hidden"
@@ -388,7 +445,7 @@ export default function LandscapeView({
                         <div className="bg-background border p-6 rounded-xl shadow-xl w-80 text-center">
                             <h2 className="text-xl font-bold mb-4">Score aanpassen</h2>
                             <p className="text-muted-foreground mb-2">
-                                Huidige waarde: <b>{history[editing.index]?.score ?? "-"}</b>
+                                Huidige waarde: <b>{history[editing.index]?.score ?? ""}</b>
                             </p>
                             <p className="text-4xl font-bold mb-4 bg-muted py-4 rounded-xl">
                                 {editInput || "0"}
@@ -470,65 +527,7 @@ export default function LandscapeView({
                                 <Target className="w-12 h-12" />
                                 <p className="text-xs uppercase tracking-widest font-semibold">Match History</p>
                             </div>
-                        ) : (
-                            Array.from({ length: Math.ceil(history.length / 2) })
-                                .map((_, roundIndex) => roundIndex)
-                                .reverse()
-                                .map((roundIndex) => {
-                                    const p1Entry = history[roundIndex * 2];
-                                    const p2Entry = history[roundIndex * 2 + 1];
-
-                                    let p1Score = Number(settings.startScore);
-                                    let p2Score = Number(settings.startScore);
-
-                                    for (let i = 0; i <= roundIndex * 2 + 1; i++) {
-                                        const h = history[i];
-                                        if (!h) break;
-                                        if (h.player === 0) p1Score -= h.score;
-                                        if (h.player === 1) p2Score -= h.score;
-                                    }
-
-                                    const rnd = roundIndex + 1;
-
-                                    return (
-                                        <div key={roundIndex} className="grid grid-cols-5 px-4 py-3 border-b items-center hover:bg-muted/20 transition-colors">
-                                            <div className="flex items-center gap-3">
-                                                <span
-                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
-                                                    onClick={() => {
-                                                        if (!p1Entry || isChallengeMode) return;
-                                                        setEditing({ index: roundIndex * 2 });
-                                                        setEditInput("");
-                                                    }}
-                                                >
-                                                    {p1Entry?.score ?? "-"}
-                                                </span>
-                                                <span className="text-lg font-semibold text-muted-foreground">{p1Entry ? p1Score : ""}</span>
-                                            </div>
-                                            <span />
-                                            <div className="flex justify-center">
-                                                <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground">
-                                                    {rnd}
-                                                </span>
-                                            </div>
-                                            <span />
-                                            <div className="flex items-center gap-3 justify-end">
-                                                <span className="text-lg font-semibold text-muted-foreground">{p2Entry ? p2Score : ""}</span>
-                                                <span
-                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
-                                                    onClick={() => {
-                                                        if (!p2Entry || isChallengeMode) return;
-                                                        setEditing({ index: roundIndex * 2 + 1 });
-                                                        setEditInput("");
-                                                    }}
-                                                >
-                                                    {p2Entry?.score ?? ""}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    );
-                                })
-                        )}
+                        ) : historyRows}
                     </div>
 
                     {/* Quick presets — onder history */}
