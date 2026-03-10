@@ -1,7 +1,5 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Users, Trophy } from "lucide-react";
+import { Users, Trophy, Swords, TrendingUp } from "lucide-react";
 
 interface Match {
   id: number;
@@ -89,130 +87,185 @@ export default function VisitorGroups({ tournament }: VisitorGroupsProps) {
   if (groups.length === 0) {
     return (
       <div className="pt-4">
-        <Card className="border-dashed">
-          <CardContent className="pt-6 text-center">
-            <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Geen groepen</h3>
-            <p className="text-muted-foreground">Er zijn nog geen groepen aangemaakt.</p>
-          </CardContent>
-        </Card>
+        <div className="border border-dashed rounded-lg p-8 text-center">
+          <Users className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+          <h3 className="text-lg font-semibold mb-2">Geen groepen</h3>
+          <p className="text-muted-foreground">Er zijn nog geen groepen aangemaakt.</p>
+        </div>
       </div>
     );
   }
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'scheduled': return <Badge variant="outline" className="text-xs">Gepland</Badge>;
-      case 'in_progress': return <Badge className="bg-blue-500 text-xs">Bezig</Badge>;
-      case 'completed': return <Badge className="bg-green-500 text-xs">Afgelopen</Badge>;
-      default: return null;
-    }
-  };
-
   return (
-    <div className="pt-4 space-y-8">
+    <div className="pt-4 space-y-6">
       {groups.map(group => {
         const standings = calculateStandings(group);
         const realMatches = (group.matches || []).filter(m => m.player1 && m.player2);
         const qualifiers = group.qualifiers_per_group ?? 2;
+        const completedMatches = realMatches.filter(m => m.status === 'completed').length;
+        const totalMatches = realMatches.length;
 
         return (
-          <div key={group.id} className="space-y-4">
-            <h2 className="text-xl font-bold flex items-center gap-2">
-              <Users className="h-5 w-5" />
-              {group.name}
-            </h2>
+          <div key={group.id} className="rounded-xl border border-border overflow-hidden">
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Group header */}
+            <div className="flex items-center justify-between px-5 py-4 bg-muted/60 border-b border-border">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
+                  <Users className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <h2 className="font-bold text-base">{group.name}</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {completedMatches}/{totalMatches} wedstrijden gespeeld
+                  </p>
+                </div>
+              </div>
+              <Badge
+                className={`text-xs font-semibold ${
+                  completedMatches === totalMatches && totalMatches > 0
+                    ? 'bg-green-100 text-green-700 border border-green-600 dark:bg-green-950 dark:text-green-400'
+                    : completedMatches > 0
+                    ? 'bg-blue-100 text-blue-700 border border-blue-600 dark:bg-blue-950 dark:text-blue-400'
+                    : 'bg-muted text-muted-foreground border'
+                }`}
+              >
+                {completedMatches === totalMatches && totalMatches > 0
+                  ? 'Afgelopen'
+                  : completedMatches > 0
+                  ? 'Bezig'
+                  : 'Gepland'}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-border">
+
               {/* Standings */}
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Trophy className="h-4 w-4" />
-                    Stand
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-8 text-center">#</TableHead>
-                        <TableHead>Speler</TableHead>
-                        <TableHead className="text-center w-10">W</TableHead>
-                        <TableHead className="text-center w-10">V</TableHead>
-                        <TableHead className="text-center w-16">Legs</TableHead>
-                        <TableHead className="text-center w-12">Pts</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {standings.map((s, index) => (
-                        <TableRow
-                          key={s.player_id}
-                          className={index < qualifiers ? 'bg-green-50 dark:bg-green-950/40' : ''}
-                        >
-                          <TableCell className="text-center font-medium text-muted-foreground">
-                            {index + 1}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{s.player_name}</span>
-                              {index < qualifiers && (
-                                <Badge className="text-xs bg-green-100 text-green-700 border border-green-700 dark:bg-green-900 dark:text-green-100 px-1">
-                                  Q
-                                </Badge>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-center">{s.won}</TableCell>
-                          <TableCell className="text-center">{s.lost}</TableCell>
-                          <TableCell className="text-center text-sm text-muted-foreground">
-                             <span className={s.legs_diff > 0 ? 'text-green-600' : s.legs_diff < 0 ? 'text-red-600' : ''}>
-                                    {s.legs_diff > 0 ? '+' : ''}{s.legs_diff}
-                                  </span>
-                          </TableCell>
-                          <TableCell className="text-center font-bold">{s.points}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-
-              {/* Matches — geen card, gewoon een lijst */}
-              <div className="space-y-1">
-                <p className="text-base font-semibold mb-3">Wedstrijden</p>
-                {realMatches.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">Nog geen wedstrijden</p>
-                ) : (
-                  <div className="divide-y divide-border">
-                    {realMatches.map(match => (
-                      <div key={match.id} className="flex items-center justify-between gap-2 py-2">
-                        <span className={`text-sm font-medium flex-1 text-right ${
-                          match.winner?.id === match.player1?.id ? 'text-green-600 dark:text-green-400 font-bold' : ''
-                        }`}>
-                          {match.player1?.name}
-                        </span>
-
-                        <div className="shrink-0 text-center w-16">
-                          {match.status === 'completed' ? (
-                            <span className="font-mono font-bold text-sm">
-                              {match.player1_legs_won} - {match.player2_legs_won}
+              <div>
+                <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
+                  <Trophy className="w-4 h-4 text-amber-500" />
+                  <span className="font-semibold text-sm">Stand</span>
+                </div>
+                {/* Header row */}
+                <div className="flex items-center px-4 py-2 text-xs text-muted-foreground">
+                  <span className="w-7 text-center">#</span>
+                  <span className="flex-1 min-w-0">Speler</span>
+                  <span className="w-8 text-center">W</span>
+                  <span className="w-8 text-center">V</span>
+                  <span className="w-10 text-center flex items-center justify-center">
+                    <TrendingUp className="w-3 h-3" />
+                  </span>
+                  <span className="w-10 text-center">Pts</span>
+                </div>
+                {/* Standing rows */}
+                <div className="space-y-1 px-3 pb-3">
+                  {standings.map((s, index) => {
+                    const isQualifier = index < qualifiers;
+                    return (
+                      <div
+                        key={s.player_id}
+                        className={`flex items-center px-2 py-2 rounded-lg text-sm ${
+                          isQualifier
+                            ? 'bg-green-50 dark:bg-green-950/40'
+                            : 'hover:bg-muted/50'
+                        }`}
+                      >
+                        <span className="w-7 text-center font-bold text-muted-foreground text-xs">{index + 1}</span>
+                        <div className="flex-1 min-w-0 flex items-center gap-2">
+                          <span className={`font-medium truncate ${isQualifier ? 'text-foreground' : 'text-muted-foreground'}`}>
+                            {s.player_name}
+                          </span>
+                          {isQualifier && (
+                            <span className="text-[10px] font-bold bg-green-600 text-white rounded px-1 py-0.5 leading-none shrink-0">
+                              Q
                             </span>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">vs</span>
                           )}
                         </div>
-
-                        <span className={`text-sm font-medium flex-1 text-left ${
-                          match.winner?.id === match.player2?.id ? 'text-green-600 dark:text-green-400 font-bold' : ''
+                        <span className="w-8 text-center font-medium">{s.won}</span>
+                        <span className="w-8 text-center text-muted-foreground">{s.lost}</span>
+                        <span className={`w-10 text-center font-medium ${
+                          s.legs_diff > 0
+                            ? 'text-green-600 dark:text-green-400'
+                            : s.legs_diff < 0
+                            ? 'text-red-500'
+                            : 'text-muted-foreground'
                         }`}>
-                          {match.player2?.name}
+                          {s.legs_diff > 0 ? '+' : ''}{s.legs_diff}
+                        </span>
+                        <span className={`w-10 text-center font-bold ${isQualifier ? 'text-green-600 dark:text-green-400' : ''}`}>
+                          {s.points}
                         </span>
                       </div>
-                    ))}
+                    );
+                  })}
+                </div>
+                {qualifiers < standings.length && (
+                  <p className="text-xs text-muted-foreground px-5 py-2 border-t border-border">
+                    Top {qualifiers} kwalificeren voor de knockout
+                  </p>
+                )}
+              </div>
+
+              {/* Matches */}
+              <div>
+                <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
+                  <Swords className="w-4 h-4 text-red-500" />
+                  <span className="font-semibold text-sm">Wedstrijden</span>
+                </div>
+                {realMatches.length === 0 ? (
+                  <div className="px-5 py-8 text-center text-muted-foreground text-sm">
+                    Nog geen wedstrijden
+                  </div>
+                ) : (
+                  <div className="space-y-1 px-3 pb-3">
+                    {realMatches.map(match => {
+                      const isCompleted = match.status === 'completed';
+                      const p1Won = match.winner?.id === match.player1?.id;
+                      const p2Won = match.winner?.id === match.player2?.id;
+
+                      return (
+                        <div key={match.id} className={`flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-muted/50 ${realMatches.indexOf(match) % 2 !== 0 ? 'bg-muted/30' : ''}`}>
+                          {/* Player 1 */}
+                          <span className={`text-sm flex-1 text-right truncate min-w-0 ${
+                            isCompleted
+                              ? p1Won ? 'font-bold text-foreground' : 'text-muted-foreground'
+                              : 'text-foreground'
+                          }`}>
+                            {match.player1?.name}
+                          </span>
+
+                          {/* Score */}
+                          <div className="shrink-0 flex items-center gap-1">
+                            {isCompleted ? (
+                              <>
+                                <span className={`text-sm font-bold w-5 text-center rounded ${p1Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                                  {match.player1_legs_won}
+                                </span>
+                                <span className="text-muted-foreground text-xs">-</span>
+                                <span className={`text-sm font-bold w-5 text-center rounded ${p2Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                                  {match.player2_legs_won}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-xs text-muted-foreground w-12 text-center">vs</span>
+                            )}
+                          </div>
+
+                          {/* Player 2 */}
+                          <span className={`text-sm flex-1 text-left truncate min-w-0 ${
+                            isCompleted
+                              ? p2Won ? 'font-bold text-foreground' : 'text-muted-foreground'
+                              : 'text-foreground'
+                          }`}>
+                            {match.player2?.name}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
+
             </div>
           </div>
         );

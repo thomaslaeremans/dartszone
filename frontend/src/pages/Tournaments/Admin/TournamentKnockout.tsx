@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Trophy, Edit } from "lucide-react";
+import { Trophy, Edit, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,14 +24,17 @@ interface KnockoutMatch {
 }
 
 interface TournamentKnockoutProps {
-  tournament: {
-    id: number;
-    knockout_matches?: KnockoutMatch[];
-  };
+  tournament: { id: number; knockout_matches?: KnockoutMatch[] };
   bracketType: 'main' | 'consolation';
   isOwner?: boolean;
   onUpdate?: () => void;
 }
+
+const CARD_HEIGHT = 68;
+const CARD_GAP = 16;
+const HEADER_HEIGHT = 56;
+const COL_WIDTH = 220;
+const COL_GAP = 32;
 
 export default function TournamentKnockout({ tournament, bracketType, isOwner = false, onUpdate }: TournamentKnockoutProps) {
   const { toast } = useToast();
@@ -59,16 +61,8 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     if (round === 2) return 'Halve Finale';
     if (round === 3) return 'Kwart Finale';
     if (round === 4) return 'Achtste Finale';
+    if (round === 5) return 'Last 32';
     return `Ronde ${round}`;
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'scheduled': return <Badge variant="outline" className="bg-gray-100">Gepland</Badge>;
-      case 'in_progress': return <Badge className="bg-blue-500">Bezig</Badge>;
-      case 'completed': return <Badge className="bg-green-500">Afgelopen</Badge>;
-      default: return null;
-    }
   };
 
   const handleOpenScoreDialog = (match: KnockoutMatch) => {
@@ -77,60 +71,37 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     setPlayer2Score(match.player2_legs_won || 0);
   };
 
-  const handleCloseScoreDialog = () => {
-    setSelectedMatch(null);
-    setPlayer1Score(0);
-    setPlayer2Score(0);
-  };
+  const handleCloseScoreDialog = () => { setSelectedMatch(null); setPlayer1Score(0); setPlayer2Score(0); };
 
   const handleSaveScore = async () => {
     if (!selectedMatch) return;
-
-    if (player1Score === player2Score) {
-      toast({ title: "Ongeldige score", description: "Er moet een winnaar zijn.", variant: "destructive" });
-      return;
-    }
-
+    if (player1Score === player2Score) { toast({ title: "Ongeldige score", description: "Er moet een winnaar zijn.", variant: "destructive" }); return; }
     const legsToWin = Math.ceil(selectedMatch.legs / 2);
-
-    if (player1Score > legsToWin || player2Score > legsToWin) {
-      toast({ title: "Ongeldige score", description: `Maximum score is ${legsToWin} (Best of ${selectedMatch.legs})`, variant: "destructive" });
-      return;
-    }
-
-    if (player1Score < legsToWin && player2Score < legsToWin) {
-      toast({ title: "Ongeldige score", description: `Eén speler moet ${legsToWin} legs winnen`, variant: "destructive" });
-      return;
-    }
-
+    if (player1Score > legsToWin || player2Score > legsToWin) { toast({ title: "Ongeldige score", description: `Maximum score is ${legsToWin}`, variant: "destructive" }); return; }
+    if (player1Score < legsToWin && player2Score < legsToWin) { toast({ title: "Ongeldige score", description: `Eén speler moet ${legsToWin} legs winnen`, variant: "destructive" }); return; }
     setIsSaving(true);
     try {
       await tournamentAPI.updateMatchScore(tournament.id, selectedMatch.id, player1Score, player2Score, 'knockout');
-      toast({ title: "Score opgeslagen!", description: "De winnaar gaat door naar de volgende ronde." });
+      toast({ title: "Score opgeslagen!" });
       handleCloseScoreDialog();
       onUpdate?.();
     } catch (error: any) {
       toast({ title: "Fout bij opslaan", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
-    } finally {
-      setIsSaving(false);
-    }
+    } finally { setIsSaving(false); }
   };
 
   if (matches.length === 0) {
     return (
-      <div className="pt-4">
-        <Card className="border-dashed">
-          <CardContent className="pt-6 text-center">
-            <Trophy className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">Nog geen knockout schema</h3>
-            <p className="text-muted-foreground">Beëindig eerst de groepsfase om het knockout schema te genereren.</p>
-          </CardContent>
-        </Card>
+      <div className="pt-4 px-4">
+        <div className="border border-dashed rounded-lg p-8 text-center">
+          <Trophy className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+          <h3 className="text-lg font-semibold mb-2">Nog geen knockout schema</h3>
+          <p className="text-muted-foreground">Beëindig eerst de groepsfase om het knockout schema te genereren.</p>
+        </div>
       </div>
     );
   }
 
-  // Build bye cards for first round
   const firstRoundMatches = matchesByRound[maxRound] ?? [];
   const firstRoundPositions = new Set(firstRoundMatches.map(m => m.position));
   const secondRoundMatches = matchesByRound[maxRound - 1] ?? [];
@@ -149,122 +120,158 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     }
   }
 
-  // Reusable match card renderer
-  const renderMatchCard = (match: KnockoutMatch) => (
-    <Card
+  const getSlotsForRound = (round: number) => Math.pow(2, round - 1);
+  const totalSlots = firstRoundSlotCount;
+
+  const getSlotCenterY = (round: number, position: number) => {
+    const slotsInRound = getSlotsForRound(round);
+    const slotHeight = (totalSlots / slotsInRound) * (CARD_HEIGHT + CARD_GAP);
+    return position * slotHeight + slotHeight / 2;
+  };
+
+  const totalHeight = totalSlots * (CARD_HEIGHT + CARD_GAP) - CARD_GAP;
+
+  const renderMatchCard = (match: KnockoutMatch, top: number) => (
+    <div
       key={match.id}
-      className="border border-border"
+      className="absolute border rounded-lg overflow-hidden bg-background"
+      style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
     >
-      <CardHeader className="pb-2 px-4 py-3">
-        <div className="flex items-center justify-between">
-          <Badge variant="outline" className="text-xs">Match {match.position + 1}</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="px-4 pb-3">
-        <div className="space-y-2">
-          <div className={`flex items-center justify-between p-2 rounded ${
-            match.winner?.id === match.player1?.id
-              ? 'bg-green-100 border border-green-300 dark:bg-green-950 dark:border-green-700'
-              : 'bg-muted/50'
-          }`}>
-            <span className="font-medium text-sm truncate">{match.player1?.name || 'TBD'}</span>
-            {match.status === 'completed' && match.player1 && (
-              <span className="font-bold ml-2">{match.player1_legs_won}</span>
-            )}
-          </div>
-          <div className={`flex items-center justify-between p-2 rounded ${
-            match.winner?.id === match.player2?.id
-              ? 'bg-green-100 border border-green-300 dark:bg-green-950 dark:border-green-700'
-              : 'bg-muted/50'
-          }`}>
-            <span className="font-medium text-sm truncate">{match.player2?.name || 'TBD'}</span>
-            {match.status === 'completed' && match.player2 && (
-              <span className="font-bold ml-2">{match.player2_legs_won}</span>
-            )}
-          </div>
-          {isOwner && match.player1 && match.player2 && (
-            <Button size="sm" variant="outline" className="w-full mt-2" onClick={() => handleOpenScoreDialog(match)}>
-              <Edit className="h-3 w-3 mr-2" />
-              Score
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+      <div className={`flex items-center justify-between h-[50%] ${
+        match.winner?.id === match.player1?.id
+          ? 'bg-green-100 border-b border-green-300 dark:bg-green-950 dark:border-green-700'
+          : 'border-b'
+      }`}>
+        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player1?.name || 'TBD'}</span>
+        {match.status === 'completed' && match.player1 && (
+          <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player1_legs_won}</span>
+        )}
+      </div>
+      <div className={`flex items-center justify-between h-[50%] ${
+        match.winner?.id === match.player2?.id ? 'bg-green-100 dark:bg-green-950' : ''
+      }`}>
+        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player2?.name || 'TBD'}</span>
+        {match.status === 'completed' && match.player2 && (
+          <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player2_legs_won}</span>
+        )}
+      </div>
+      {isOwner && match.player1 && match.player2 && (
+        <button
+          onClick={() => handleOpenScoreDialog(match)}
+          className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-0.5 text-[11px] font-medium bg-muted hover:bg-muted/70 text-muted-foreground hover:text-foreground transition-colors border-t border-border"
+          style={{ height: 20, bottom: -20, position: 'relative' }}
+        >
+          <Edit className="h-2.5 w-2.5" /> Score
+        </button>
+      )}
+    </div>
   );
 
-  // Reusable bye card renderer
-  const renderByeCard = (bye: { position: number; playerName: string }) => (
-    <Card key={`bye-${bye.position}`} className="border border-dashed border-muted-foreground/30 opacity-70">
-      <CardHeader className="pb-2 px-4 py-3">
-        <div className="flex items-center justify-between">
-          <Badge variant="outline" className="text-xs">Match {bye.position + 1}</Badge>
-          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-600 border-blue-200">Bye</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="px-4 pb-3">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between p-2 rounded bg-blue-50 dark:bg-blue-950 dark:border-blue-500 border border-blue-200">
-            <span className="font-medium text-sm text-blue-700 dark:text-white">{bye.playerName}</span>
-          </div>
-          <div className="flex items-center justify-between p-2 rounded bg-sidebar">
-            <span className="font-medium text-sm text-blue-700 dark:text-white">Bye</span>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+  const renderByeCard = (bye: { position: number; playerName: string }, top: number) => (
+    <div
+      key={`bye-${bye.position}`}
+      className="absolute border border-dashed rounded-lg overflow-hidden opacity-70 bg-background"
+      style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
+    >
+      <div className="flex items-center justify-between h-[50%] px-3 bg-blue-50 dark:bg-blue-950 border-b border-blue-200 dark:border-blue-700">
+        <span className="font-medium text-sm text-blue-700 dark:text-white truncate min-w-0">{bye.playerName}</span>
+        <Badge variant="outline" className="text-xs bg-blue-50 text-blue-600 border-blue-200 ml-2 shrink-0">Bye</Badge>
+      </div>
+      <div className="flex items-center h-[50%] px-3">
+        <span className="text-sm text-muted-foreground">Bye</span>
+      </div>
+    </div>
   );
+
+  const renderConnectors = (round: number) => {
+    if (round === minRound) return null;
+    const slotsInRound = getSlotsForRound(round);
+    const nextRound = round - 1;
+    const lines: JSX.Element[] = [];
+
+    for (let pos = 0; pos < slotsInRound; pos += 2) {
+      const topCardCenter = getSlotCenterY(round, pos);
+      const bottomCardCenter = getSlotCenterY(round, pos + 1);
+      const nextPos = Math.floor(pos / 2);
+      const nextCardCenter = getSlotCenterY(nextRound, nextPos);
+      const midX = COL_GAP / 2;
+      const midY = (topCardCenter + bottomCardCenter) / 2;
+
+      lines.push(
+        <g key={`connector-${round}-${pos}`}>
+          <line x1={0} y1={topCardCenter} x2={midX} y2={topCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+          <line x1={0} y1={bottomCardCenter} x2={midX} y2={bottomCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+          <line x1={midX} y1={topCardCenter} x2={midX} y2={bottomCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+          <line x1={midX} y1={midY} x2={COL_GAP} y2={nextCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+        </g>
+      );
+    }
+
+    return (
+      <svg
+        style={{ position: 'absolute', left: COL_WIDTH, top: HEADER_HEIGHT, width: COL_GAP, height: totalHeight, overflow: 'visible' }}
+        className="text-foreground"
+      >
+        {lines}
+      </svg>
+    );
+  };
 
   return (
-    <div className="pt-4 space-y-6">
-      <h2 className="text-3xl font-bold">
-        {bracketType === 'main' ? 'Knockout Schema' : 'Troost Knockout'}
-      </h2>
-
-      <div className="overflow-x-scroll pb-4">
-        <div className="inline-flex gap-4">
-          {rounds.map((round) => {
-            const isFirstRound = round === maxRound;
-            const roundMatches = matchesByRound[round].sort((a, b) => a.position - b.position);
-
-            // Build interleaved slots for first round (matches + byes)
-            let firstRoundSlots: Array<{ type: 'match'; match: KnockoutMatch } | { type: 'bye'; position: number; playerName: string }> = [];
-
-            if (isFirstRound && byeCards.length > 0) {
-              const allPositions = Array.from(new Set([
-                ...firstRoundMatches.map(m => m.position),
-                ...byeCards.map(b => b.position),
-              ])).sort((a, b) => a - b);
-
-              allPositions.forEach(pos => {
-                const match = firstRoundMatches.find(m => m.position === pos);
-                if (match) {
-                  firstRoundSlots.push({ type: 'match', match });
-                } else {
-                  const bye = byeCards.find(b => b.position === pos);
-                  if (bye) firstRoundSlots.push({ type: 'bye', ...bye });
-                }
-              });
-            }
-
-            const useSlots = isFirstRound && byeCards.length > 0;
+    <div className="pt-4">
+      <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div className="relative pb-4" style={{ width: rounds.length * (COL_WIDTH + COL_GAP) - COL_GAP, minWidth: 'max-content' }}>
+          {rounds.map((round, colIndex) => {
+            const roundMatches = matchesByRound[round] ?? [];
+            const total = roundMatches.length;
+            const completed = roundMatches.filter(m => m.status === 'completed').length;
+            const allDone = total > 0 && completed === total;
+            const sampleMatch = roundMatches[0];
+            const legs = sampleMatch?.legs ?? '?';
+            const startScore = sampleMatch?.start_score ?? '?';
+            const slotsInRound = getSlotsForRound(round);
+            const left = colIndex * (COL_WIDTH + COL_GAP);
 
             return (
-              <div key={round} className="flex flex-col gap-2 w-[250px] flex-shrink-0">
-                <h3 className="font-bold text-m text-center mb-2 bg-red-100 border border-red-700 text-red-700 dark:bg-red-950 dark:text-red-600 p-2 rounded-lg">{getRoundName(round)}</h3>
-                <div className="flex flex-col justify-around h-full gap-4">
-                  {useSlots
-                    ? firstRoundSlots.map(slot =>
-                        slot.type === 'bye'
-                          ? renderByeCard(slot)
-                          : renderMatchCard(slot.match)
-                      )
-                    : roundMatches.map(match => renderMatchCard(match))
-                  }
+              <div key={round} style={{ position: 'absolute', left, top: 0, width: COL_WIDTH }}>
+                <div
+                  className={`flex items-center justify-between px-3 py-2 border-b-2 border-red-600 rounded-t-lg ${allDone ? 'bg-green-600 text-white' : 'bg-muted/50'}`}
+                  style={{ height: HEADER_HEIGHT }}
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm">{getRoundName(round)}</span>
+                      <span className={`text-xs ${allDone ? 'text-white/70' : 'text-muted-foreground'}`}>{completed}/{total}</span>
+                    </div>
+                    <span className={`text-xs ${allDone ? 'text-white/70' : 'text-muted-foreground'}`}>Best of {legs} legs ({startScore})</span>
+                  </div>
+                  {allDone && <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center shrink-0"><Check className="w-4 h-4 text-white" /></div>}
                 </div>
+
+                <div className="relative" style={{ height: totalHeight }}>
+                  {Array.from({ length: slotsInRound }).map((_, position) => {
+                    const centerY = getSlotCenterY(round, position);
+                    const top = centerY - CARD_HEIGHT / 2;
+
+                    if (round === maxRound) {
+                      const match = firstRoundMatches.find(m => m.position === position);
+                      if (match) return renderMatchCard(match, top);
+                      const bye = byeCards.find(b => b.position === position);
+                      if (bye) return renderByeCard(bye, top);
+                      return null;
+                    } else {
+                      const match = roundMatches.find(m => m.position === position);
+                      if (match) return renderMatchCard(match, top);
+                      return null;
+                    }
+                  })}
+                </div>
+
+                {renderConnectors(round)}
               </div>
             );
           })}
+          <div style={{ height: totalHeight + HEADER_HEIGHT, width: rounds.length * (COL_WIDTH + COL_GAP) - COL_GAP }} />
         </div>
       </div>
 
@@ -272,30 +279,22 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Score ingeven</DialogTitle>
-            <DialogDescription>
-              {selectedMatch?.player1?.name} vs {selectedMatch?.player2?.name}
-            </DialogDescription>
+            <DialogDescription>{selectedMatch?.player1?.name} vs {selectedMatch?.player2?.name}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label htmlFor="player1">{selectedMatch?.player1?.name}</Label>
-              <Input id="player1" type="number" min="0" value={player1Score}
-                onChange={(e) => setPlayer1Score(parseInt(e.target.value) || 0)} />
+              <Input id="player1" type="number" min="0" value={player1Score} onChange={(e) => setPlayer1Score(parseInt(e.target.value) || 0)} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="player2">{selectedMatch?.player2?.name}</Label>
-              <Input id="player2" type="number" min="0" value={player2Score}
-                onChange={(e) => setPlayer2Score(parseInt(e.target.value) || 0)} />
+              <Input id="player2" type="number" min="0" value={player2Score} onChange={(e) => setPlayer2Score(parseInt(e.target.value) || 0)} />
             </div>
-            {player1Score === player2Score && player1Score > 0 && (
-              <p className="text-sm text-destructive">Er moet een winnaar zijn</p>
-            )}
+            {player1Score === player2Score && player1Score > 0 && <p className="text-sm text-destructive">Er moet een winnaar zijn</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={handleCloseScoreDialog}>Annuleren</Button>
-            <Button onClick={handleSaveScore} disabled={isSaving || player1Score === player2Score}>
-              {isSaving ? 'Bezig...' : 'Opslaan'}
-            </Button>
+            <Button onClick={handleSaveScore} disabled={isSaving || player1Score === player2Score}>{isSaving ? 'Bezig...' : 'Opslaan'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

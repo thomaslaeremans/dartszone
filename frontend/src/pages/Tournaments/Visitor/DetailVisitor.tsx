@@ -110,7 +110,8 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
   const isKnockoutWide = activeTab === 'knockout' || activeTab === 'consolation';
 
   return (
-    <div className={`p-6 space-y-6 mx-auto max-w-6xl`}>
+    <div className="w-full min-w-0 overflow-x-hidden">
+      <div className="px-4 pt-6 pb-6 space-y-6 max-w-6xl mx-auto">
       <div className="flex justify-between items-center">
         <Button variant="ghost" onClick={() => navigate('/tournaments')}>
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -176,7 +177,7 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
 
         <div className="md:hidden">
           <Select value={activeTab} onValueChange={setActiveTab}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger className="w-full [&>span]:whitespace-normal [&>span]:truncate">
               <SelectValue>
                 <div className="flex items-center gap-2">
                   {tabs.find(t => t.value === activeTab)?.icon}
@@ -210,17 +211,18 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
         )}
 
         {isOngoing && (
-          <TabsContent value="knockout">
+          <TabsContent value="knockout" className="mt-2 px-0">
             <VisitorKnockout tournament={localTournament} bracketType="main" />
           </TabsContent>
         )}
 
         {isOngoing && localTournament.has_consolation_knockout && (
-          <TabsContent value="consolation">
+          <TabsContent value="consolation" className="mt-2 px-0">
             <VisitorKnockout tournament={localTournament} bracketType="consolation" />
           </TabsContent>
         )}
       </Tabs>
+      </div>
     </div>
   );
 }

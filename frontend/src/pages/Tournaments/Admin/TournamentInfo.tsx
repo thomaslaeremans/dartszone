@@ -1,614 +1,312 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Edit, Save, X } from "lucide-react";
+import { Edit, Save, X, Info, Settings, MapPin, ClipboardList } from "lucide-react";
 import { useState } from "react";
 import { tournamentAPI } from "@/services/tournamentService";
 import { useToast } from "@/hooks/use-toast";
 
 interface TournamentInfoProps {
-    tournament: any;
-    isOwner?: boolean;
+  tournament: any;
+  isOwner?: boolean;
 }
 
 interface ValidationErrors {
-    [key: string]: string;
+  [key: string]: string;
+}
+
+function SectionHeader({ icon: Icon, title }: { icon: any; title: string }) {
+  return (
+    <div className="flex items-center gap-3 px-5 py-4 bg-muted/60 border-b border-border">
+      <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
+        <Icon className="w-4 h-4 text-white" />
+      </div>
+      <span className="font-bold text-base">{title}</span>
+    </div>
+  );
+}
+
+function FieldRow({ label, children, error }: { label: string; children: React.ReactNode; error?: string }) {
+  return (
+    <div className="flex items-start gap-4 px-5 py-3 even:bg-muted/30">
+      <span className="text-sm text-muted-foreground w-40 shrink-0 pt-1">{label}</span>
+      <div className="flex-1 min-w-0">
+        {children}
+        {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
+function DisplayValue({ children }: { children: React.ReactNode }) {
+  return <span className="text-sm font-medium">{children || <span className="text-muted-foreground">—</span>}</span>;
 }
 
 export default function TournamentInfo({ tournament, isOwner = false }: TournamentInfoProps) {
-    const { toast } = useToast();
-    const [isEditing, setIsEditing] = useState(false);
-    const [formData, setFormData] = useState(tournament);
-    const [errors, setErrors] = useState<ValidationErrors>({});
+  const { toast } = useToast();
+  const [isEditing, setIsEditing] = useState(false);
+  const [formData, setFormData] = useState(tournament);
+  const [errors, setErrors] = useState<ValidationErrors>({});
 
-    const formatDateForInput = (dateString: string) => {
-        if (!dateString) return "";
+  const formatDateForInput = (dateString: string) => {
+    if (!dateString) return "";
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) {
+      const parts = dateString.replace(/\//g, "-").split("-");
+      if (parts.length === 3) {
+        const [y, m, d] = parts;
+        return `${y.padStart(4, "0")}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+      }
+      return "";
+    }
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
 
-        const date = new Date(dateString);
+  const formatDate = (dateString: string) => {
+    if (!dateString) return "—";
+    return new Date(dateString).toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
+  };
 
-        if (isNaN(date.getTime())) {
-            const parts = dateString.replace(/\//g, "-").split("-");
-            if (parts.length === 3) {
-                const [y, m, d] = parts;
-                return `${y.padStart(4, "0")}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
-            }
-            return "";
-        }
+  const validateForm = (): boolean => {
+    const newErrors: ValidationErrors = {};
+    if (!formData.name?.trim()) newErrors.name = "Naam is verplicht";
+    if (!formData.tournament_type) newErrors.tournament_type = "Toernooitype is verplicht";
+    if (!formData.gender) newErrors.gender = "Geslacht is verplicht";
+    if (!formData.start_date) newErrors.start_date = "Startdatum is verplicht";
+    if (!formData.start_time) newErrors.start_time = "Startuur is verplicht";
+    if (formData.max_players < 2) newErrors.max_players = "Minimum 2 spelers vereist";
+    if (formData.max_players > 128) newErrors.max_players = "Maximum 128 spelers toegestaan";
+    if (formData.allow_online_registration) {
+      if (!formData.registration_deadline_date) newErrors.registration_deadline_date = "Deadline datum is verplicht";
+      if (!formData.registration_deadline_time) newErrors.registration_deadline_time = "Deadline uur is verplicht";
+    }
+    if (!formData.address?.street?.trim()) newErrors.street = "Straat is verplicht";
+    if (!formData.address?.house_number?.trim()) newErrors.house_number = "Huisnummer is verplicht";
+    if (!formData.address?.postal_code?.trim()) newErrors.postal_code = "Postcode is verplicht";
+    else if (!/^\d{4}$/.test(formData.address.postal_code)) newErrors.postal_code = "Postcode moet 4 cijfers zijn";
+    if (!formData.address?.city?.trim()) newErrors.city = "Gemeente is verplicht";
+    if (!formData.address?.country?.trim()) newErrors.country = "Land is verplicht";
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, "0");
-        const day = String(date.getDate()).padStart(2, "0");
+  const handleSave = async () => {
+    if (!validateForm()) {
+      toast({ title: "Validatiefout", description: "Controleer de verplichte velden", variant: "destructive" });
+      return;
+    }
+    try {
+      await tournamentAPI.update(tournament.id, formData);
+      toast({ title: "Gegevens opgeslagen!", description: "De toernooi instellingen zijn bijgewerkt." });
+      setIsEditing(false);
+      setErrors({});
+    } catch (error: any) {
+      toast({ title: "Fout bij opslaan", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
+    }
+  };
 
-        return `${year}-${month}-${day}`;
-    };
+  const handleCancel = () => { setFormData(tournament); setIsEditing(false); setErrors({}); };
 
-    const validateForm = (): boolean => {
-        const newErrors: ValidationErrors = {};
+  const updateField = (field: string, value: any) => {
+    setFormData((prev: any) => ({ ...prev, [field]: value }));
+    if (errors[field]) setErrors((prev) => { const e = { ...prev }; delete e[field]; return e; });
+  };
 
-        if (!formData.name?.trim()) {
-            newErrors.name = "Naam is verplicht";
-        }
+  return (
+    <div className="space-y-6 pt-4">
 
-        if (!formData.tournament_type) {
-            newErrors.tournament_type = "Toernooitype is verplicht";
-        }
-
-        if (!formData.gender) {
-            newErrors.gender = "Geslacht is verplicht";
-        }
-
-        if (!formData.start_date) {
-            newErrors.start_date = "Startdatum is verplicht";
-        }
-
-        if (!formData.start_time) {
-            newErrors.start_time = "Startuur is verplicht";
-        }
-
-        if (formData.max_players < 2) {
-            newErrors.max_players = "Minimum 2 spelers vereist";
-        }
-
-        if (formData.max_players > 128) {
-            newErrors.max_players = "Maximum 128 spelers toegestaan";
-        }
-
-        if (formData.allow_online_registration) {
-            if (!formData.registration_deadline_date) {
-                newErrors.registration_deadline_date = "Deadline datum is verplicht bij online registratie";
-            }
-
-            if (!formData.registration_deadline_time) {
-                newErrors.registration_deadline_time = "Deadline uur is verplicht bij online registratie";
-            }
-        }
-
-        if (!formData.address?.street?.trim()) {
-            newErrors.street = "Straat is verplicht";
-        }
-
-        if (!formData.address?.house_number?.trim()) {
-            newErrors.house_number = "Huisnummer is verplicht";
-        }
-
-        if (!formData.address?.postal_code?.trim()) {
-            newErrors.postal_code = "Postcode is verplicht";
-        } else if (!/^\d{4}$/.test(formData.address.postal_code)) {
-            newErrors.postal_code = "Postcode moet 4 cijfers zijn";
-        }
-
-        if (!formData.address?.city?.trim()) {
-            newErrors.city = "Gemeente is verplicht";
-        }
-
-        if (!formData.address?.country?.trim()) {
-            newErrors.country = "Land is verplicht";
-        }
-
-        setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
-    };
-
-    const handleSave = async () => {
-        if (!validateForm()) {
-            toast({
-                title: "Validatiefout",
-                description: "Controleer de verplichte velden",
-                variant: "destructive",
-            });
-            return;
-        }
-
-        try {
-            await tournamentAPI.update(tournament.id, formData);
-
-            toast({
-                title: "Gegevens opgeslagen!",
-                description: "De toernooi instellingen zijn bijgewerkt.",
-            });
-
-            setIsEditing(false);
-            setErrors({});
-        } catch (error: any) {
-            toast({
-                title: "Fout bij opslaan",
-                description: error.response?.data?.message || "Er is iets misgegaan",
-                variant: "destructive",
-            });
-        }
-    };
-
-    const handleCancel = () => {
-        setFormData(tournament);
-        setIsEditing(false);
-        setErrors({});
-    };
-
-    const updateField = (field: string, value: any) => {
-        setFormData((prev: any) => ({ ...prev, [field]: value }));
-        if (errors[field]) {
-            setErrors((prev) => {
-                const newErrors = { ...prev };
-                delete newErrors[field];
-                return newErrors;
-            });
-        }
-    };
-
-    return (
-        <div className="space-y-6 pt-4">
-            <div className="flex justify-between items-center">
-                <h2 className="text-3xl font-bold">Instellingen</h2>
-                {isOwner && (
-                    <div className="flex gap-2">
-                        {isEditing ? (
-                            <>
-                                <Button variant="outline" onClick={handleCancel}>
-                                    <X className="mr-2 h-4 w-4" />
-                                    Annuleren
-                                </Button>
-                                <Button onClick={handleSave}>
-                                    <Save className="mr-2 h-4 w-4" />
-                                    Opslaan
-                                </Button>
-                            </>
-                        ) : (
-                            <Button variant="outline" onClick={() => setIsEditing(true)}>
-                                <Edit className="mr-2 h-4 w-4" />
-                                Bewerken
-                            </Button>
-                        )}
-                    </div>
-                )}
-            </div>
-
-            {/* Row 1: Basis informatie + Toernooi instellingen */}
-            <div className="flex flex-col md:flex-row gap-6">
-                <Card className="flex-1">
-                    <CardHeader>
-                        <CardTitle>Basis informatie</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <Label>Naam *</Label>
-                            {isEditing ? (
-                                <>
-                                    <Input
-                                        value={formData.name}
-                                        onChange={(e) => updateField("name", e.target.value)}
-                                        className={`mt-1 ${errors.name ? 'border-red-500' : ''}`}
-                                    />
-                                    {errors.name && (
-                                        <p className="text-sm text-red-500 mt-1">{errors.name}</p>
-                                    )}
-                                </>
-                            ) : (
-                                <p className="text-sm mt-1">{formData.name}</p>
-                            )}
-                        </div>
-
-                        <div>
-                            <Label>Beschrijving</Label>
-                            {isEditing ? (
-                                <Textarea
-                                    value={formData.description || ""}
-                                    onChange={(e) => updateField("description", e.target.value)}
-                                    className="mt-1"
-                                    rows={3}
-                                />
-                            ) : (
-                                formData.description && (
-                                    <p className="text-sm mt-1 text-muted-foreground">{formData.description}</p>
-                                )
-                            )}
-                        </div>
-
-                        <div>
-                            <Label>Toernooitype *</Label>
-                            {isEditing ? (
-                                <>
-                                    <Select
-                                        value={formData.tournament_type}
-                                        onValueChange={(value) => updateField("tournament_type", value)}
-                                    >
-                                        <SelectTrigger className={`mt-1 ${errors.tournament_type ? 'border-red-500' : ''}`}>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="enkel">Enkel</SelectItem>
-                                            <SelectItem value="dubbel">Dubbel</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    {errors.tournament_type && (
-                                        <p className="text-sm text-red-500 mt-1">{errors.tournament_type}</p>
-                                    )}
-                                </>
-                            ) : (
-                                <p className="text-sm mt-1 capitalize">{formData.tournament_type}</p>
-                            )}
-                        </div>
-
-                        <div>
-                            <Label>Geslacht *</Label>
-                            {isEditing ? (
-                                <>
-                                    <Select
-                                        value={formData.gender}
-                                        onValueChange={(value) => updateField("gender", value)}
-                                    >
-                                        <SelectTrigger className={`mt-1 ${errors.gender ? 'border-red-500' : ''}`}>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="heren">Heren</SelectItem>
-                                            <SelectItem value="dames">Dames</SelectItem>
-                                            <SelectItem value="gemengd">Gemengd</SelectItem>
-                                            <SelectItem value="aspiranten">Aspiranten</SelectItem>
-                                            <SelectItem value="junioren">Junioren</SelectItem>
-                                            <SelectItem value="g-darts">G-darts</SelectItem>
-                                            <SelectItem value="ander">Ander</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    {errors.gender && (
-                                        <p className="text-sm text-red-500 mt-1">{errors.gender}</p>
-                                    )}
-                                </>
-                            ) : (
-                                <p className="text-sm mt-1 capitalize">{formData.gender}</p>
-                            )}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <Label>Startdatum *</Label>
-                                {isEditing ? (
-                                    <>
-                                        <Input
-                                            type="date"
-                                            value={formatDateForInput(formData.start_date)}
-                                            onChange={(e) => updateField("start_date", e.target.value)}
-                                            className={`mt-1 ${errors.start_date ? 'border-red-500' : ''}`}
-                                        />
-                                        {errors.start_date && (
-                                            <p className="text-sm text-red-500 mt-1">{errors.start_date}</p>
-                                        )}
-                                    </>
-                                ) : (
-                                    <p className="text-sm mt-1">
-                                        {new Date(formData.start_date).toLocaleDateString("nl-NL", {
-                                            day: "numeric",
-                                            month: "long",
-                                            year: "numeric",
-                                        })}
-                                    </p>
-                                )}
-                            </div>
-                            <div>
-                                <Label>Startuur *</Label>
-                                {isEditing ? (
-                                    <>
-                                        <Input
-                                            type="time"
-                                            value={formData.start_time}
-                                            onChange={(e) => updateField("start_time", e.target.value)}
-                                            className={`mt-1 ${errors.start_time ? 'border-red-500' : ''}`}
-                                        />
-                                        {errors.start_time && (
-                                            <p className="text-sm text-red-500 mt-1">{errors.start_time}</p>
-                                        )}
-                                    </>
-                                ) : (
-                                    <p className="text-sm mt-1">{formData.start_time}</p>
-                                )}
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="flex-1">
-                    <CardHeader>
-                        <CardTitle>Toernooi instellingen</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <Label>Maximum aantal spelers *</Label>
-                            {isEditing ? (
-                                <>
-                                    <Input
-                                        type="number"
-                                        min="2"
-                                        max="128"
-                                        value={formData.max_players}
-                                        onChange={(e) => updateField("max_players", Number(e.target.value))}
-                                        className={`mt-1 ${errors.max_players ? 'border-red-500' : ''}`}
-                                    />
-                                    {errors.max_players && (
-                                        <p className="text-sm text-red-500 mt-1">{errors.max_players}</p>
-                                    )}
-                                </>
-                            ) : (
-                                <p className="text-sm mt-1">{formData.max_players}</p>
-                            )}
-                        </div>
-
-                        <Separator />
-
-                        <div className="flex items-center space-x-2">
-                            <Switch
-                                checked={formData.has_group_stage}
-                                disabled={!isEditing}
-                                onCheckedChange={(checked) => updateField("has_group_stage", checked)}
-                            />
-                            <Label>Met groepsfase</Label>
-                        </div>
-                        <p className="text-xs text-muted-foreground pl-12">
-                            Wanneer deze optie is ingeschakeld, start het toernooi met een groepsfase.
-                        </p>
-
-                        <Separator />
-
-                        <div className="flex items-center space-x-2">
-                            <Switch
-                                checked={formData.has_consolation_knockout}
-                                disabled={!isEditing}
-                                onCheckedChange={(checked) => updateField("has_consolation_knockout", checked)}
-                            />
-                            <Label>Consolation knockout</Label>
-                        </div>
-                        <p className="text-xs text-muted-foreground pl-12">
-                            Verliezers van de eerste ronde krijgen een extra kans.
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Row 2: Registratie & opties + Locatie */}
-            <div className="flex flex-col md:flex-row gap-6">
-                <Card className="flex-1">
-                    <CardHeader>
-                        <CardTitle>Registratie & opties</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex items-center space-x-2">
-                            <Switch
-                                checked={formData.allow_online_registration}
-                                disabled={!isEditing}
-                                onCheckedChange={(checked) => updateField("allow_online_registration", checked)}
-                            />
-                            <Label>Online registratie toestaan</Label>
-                        </div>
-
-                        <Separator />
-
-                        {formData.allow_online_registration && (
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <Label>Deadline (datum) *</Label>
-                                    {isEditing ? (
-                                        <>
-                                            <Input
-                                                type="date"
-                                                value={formatDateForInput(formData.registration_deadline_date)}
-                                                onChange={(e) => updateField("registration_deadline_date", e.target.value)}
-                                                className={`mt-1 ${errors.registration_deadline_date ? 'border-red-500' : ''}`}
-                                            />
-                                            {errors.registration_deadline_date && (
-                                                <p className="text-sm text-red-500 mt-1">{errors.registration_deadline_date}</p>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <p className="text-sm mt-1">
-                                            {new Date(formData.registration_deadline_date).toLocaleDateString("nl-NL", {
-                                                day: "numeric",
-                                                month: "long",
-                                                year: "numeric",
-                                            })}
-                                        </p>
-                                    )}
-                                </div>
-                                <div>
-                                    <Label>Deadline (uur) *</Label>
-                                    {isEditing ? (
-                                        <>
-                                            <Input
-                                                type="time"
-                                                value={formData.registration_deadline_time}
-                                                onChange={(e) => updateField("registration_deadline_time", e.target.value)}
-                                                className={`mt-1 ${errors.registration_deadline_time ? 'border-red-500' : ''}`}
-                                            />
-                                            {errors.registration_deadline_time && (
-                                                <p className="text-sm text-red-500 mt-1">{errors.registration_deadline_time}</p>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <p className="text-sm mt-1">{formData.registration_deadline_time || "-"}</p>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-
-                        <div>
-                            <Label>Inschrijvingsprijs (€)</Label>
-                            {isEditing ? (
-                                <Input
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={formData.registration_fee ?? ""}
-                                    onChange={(e) => updateField("registration_fee", e.target.value ? Number(e.target.value) : null)}
-                                    className="mt-1"
-                                    placeholder="0.00"
-                                />
-                            ) : (
-                                <p className="text-sm mt-1">
-                                    {formData.registration_fee !== null && formData.registration_fee !== undefined
-                                        ? formData.registration_fee === 0
-                                            ? "Gratis"
-                                            : `€${formData.registration_fee}`
-                                        : "Niet ingesteld"}
-                                </p>
-                            )}
-                        </div>
-
-                        <Separator />
-
-                        <div className="flex items-center space-x-2">
-                            <Switch
-                                checked={formData.tablet_scoring}
-                                disabled={!isEditing}
-                                onCheckedChange={(checked) => updateField("tablet_scoring", checked)}
-                            />
-                            <Label>Tablet scoren</Label>
-                        </div>
-
-                        <div className="flex items-center space-x-2">
-                            <Switch
-                                checked={formData.money_in_out}
-                                disabled={!isEditing}
-                                onCheckedChange={(checked) => updateField("money_in_out", checked)}
-                            />
-                            <Label>Geld in / geld uit</Label>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="flex-1">
-                    <CardHeader>
-                        <CardTitle>Locatie</CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div>
-                            <Label>Straat *</Label>
-                            {isEditing ? (
-                                <>
-                                    <Input
-                                        value={formData.address.street}
-                                        onChange={(e) => updateField("address", { ...formData.address, street: e.target.value })}
-                                        className={`mt-1 ${errors.street ? 'border-red-500' : ''}`}
-                                    />
-                                    {errors.street && (
-                                        <p className="text-sm text-red-500 mt-1">{errors.street}</p>
-                                    )}
-                                </>
-                            ) : (
-                                <p className="text-sm mt-1">{formData.address.street}</p>
-                            )}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <Label>Huisnummer *</Label>
-                                {isEditing ? (
-                                    <>
-                                        <Input
-                                            value={formData.address.house_number}
-                                            onChange={(e) => updateField("address", { ...formData.address, house_number: e.target.value })}
-                                            className={`mt-1 ${errors.house_number ? 'border-red-500' : ''}`}
-                                        />
-                                        {errors.house_number && (
-                                            <p className="text-sm text-red-500 mt-1">{errors.house_number}</p>
-                                        )}
-                                    </>
-                                ) : (
-                                    <p className="text-sm mt-1">{formData.address.house_number}</p>
-                                )}
-                            </div>
-                            <div>
-                                <Label>Busnummer</Label>
-                                {isEditing ? (
-                                    <Input
-                                        value={formData.address.bus_number || ""}
-                                        onChange={(e) => updateField("address", { ...formData.address, bus_number: e.target.value })}
-                                        className="mt-1"
-                                    />
-                                ) : (
-                                    <p className="text-sm mt-1">{formData.address.bus_number || "-"}</p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <Label>Postcode *</Label>
-                                {isEditing ? (
-                                    <>
-                                        <Input
-                                            value={formData.address.postal_code}
-                                            onChange={(e) => updateField("address", { ...formData.address, postal_code: e.target.value })}
-                                            className={`mt-1 ${errors.postal_code ? 'border-red-500' : ''}`}
-                                        />
-                                        {errors.postal_code && (
-                                            <p className="text-sm text-red-500 mt-1">{errors.postal_code}</p>
-                                        )}
-                                    </>
-                                ) : (
-                                    <p className="text-sm mt-1">{formData.address.postal_code}</p>
-                                )}
-                            </div>
-                            <div>
-                                <Label>Gemeente *</Label>
-                                {isEditing ? (
-                                    <>
-                                        <Input
-                                            value={formData.address.city}
-                                            onChange={(e) => updateField("address", { ...formData.address, city: e.target.value })}
-                                            className={`mt-1 ${errors.city ? 'border-red-500' : ''}`}
-                                        />
-                                        {errors.city && (
-                                            <p className="text-sm text-red-500 mt-1">{errors.city}</p>
-                                        )}
-                                    </>
-                                ) : (
-                                    <p className="text-sm mt-1">{formData.address.city}</p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div>
-                            <Label>Land *</Label>
-                            {isEditing ? (
-                                <>
-                                    <Input
-                                        value={formData.address.country}
-                                        onChange={(e) => updateField("address", { ...formData.address, country: e.target.value })}
-                                        className={`mt-1 ${errors.country ? 'border-red-500' : ''}`}
-                                    />
-                                    {errors.country && (
-                                        <p className="text-sm text-red-500 mt-1">{errors.country}</p>
-                                    )}
-                                </>
-                            ) : (
-                                <p className="text-sm mt-1">{formData.address.country}</p>
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
+      {/* Header with edit buttons */}
+      {isOwner && (
+        <div className="flex justify-end gap-2">
+          {isEditing ? (
+            <>
+              <Button variant="outline" size="sm" onClick={handleCancel}>
+                <X className="mr-2 h-4 w-4" /> Annuleren
+              </Button>
+              <Button size="sm" className="bg-red-600 hover:bg-red-700 text-white" onClick={handleSave}>
+                <Save className="mr-2 h-4 w-4" /> Opslaan
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+              <Edit className="mr-2 h-4 w-4" /> Bewerken
+            </Button>
+          )}
         </div>
-    );
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+        {/* Basis informatie */}
+        <div className="rounded-xl border border-border overflow-hidden">
+          <SectionHeader icon={Info} title="Basis informatie" />
+          <div className="py-2">
+            <FieldRow label="Naam" error={errors.name}>
+              {isEditing
+                ? <Input value={formData.name} onChange={(e) => updateField("name", e.target.value)} className={errors.name ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.name}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Beschrijving">
+              {isEditing
+                ? <Textarea value={formData.description || ""} onChange={(e) => updateField("description", e.target.value)} rows={3} />
+                : <DisplayValue>{formData.description}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Toernooitype" error={errors.tournament_type}>
+              {isEditing
+                ? <Select value={formData.tournament_type} onValueChange={(v) => updateField("tournament_type", v)}>
+                    <SelectTrigger className={errors.tournament_type ? "border-red-500" : ""}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="enkel">Enkel</SelectItem>
+                      <SelectItem value="dubbel">Dubbel</SelectItem>
+                    </SelectContent>
+                  </Select>
+                : <DisplayValue><span className="capitalize">{formData.tournament_type}</span></DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Geslacht" error={errors.gender}>
+              {isEditing
+                ? <Select value={formData.gender} onValueChange={(v) => updateField("gender", v)}>
+                    <SelectTrigger className={errors.gender ? "border-red-500" : ""}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="heren">Heren</SelectItem>
+                      <SelectItem value="dames">Dames</SelectItem>
+                      <SelectItem value="gemengd">Gemengd</SelectItem>
+                      <SelectItem value="aspiranten">Aspiranten</SelectItem>
+                      <SelectItem value="junioren">Junioren</SelectItem>
+                      <SelectItem value="g-darts">G-darts</SelectItem>
+                      <SelectItem value="ander">Ander</SelectItem>
+                    </SelectContent>
+                  </Select>
+                : <DisplayValue><span className="capitalize">{formData.gender}</span></DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Startdatum" error={errors.start_date}>
+              {isEditing
+                ? <Input type="date" value={formatDateForInput(formData.start_date)} onChange={(e) => updateField("start_date", e.target.value)} className={errors.start_date ? "border-red-500" : ""} />
+                : <DisplayValue>{formatDate(formData.start_date)}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Startuur" error={errors.start_time}>
+              {isEditing
+                ? <Input type="time" value={formData.start_time} onChange={(e) => updateField("start_time", e.target.value)} className={errors.start_time ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.start_time}</DisplayValue>}
+            </FieldRow>
+          </div>
+        </div>
+
+        {/* Toernooi instellingen */}
+        <div className="rounded-xl border border-border overflow-hidden">
+          <SectionHeader icon={Settings} title="Toernooi instellingen" />
+          <div className="py-2">
+            <FieldRow label="Max. spelers" error={errors.max_players}>
+              {isEditing
+                ? <Input type="number" min="2" max="128" value={formData.max_players} onChange={(e) => updateField("max_players", Number(e.target.value))} className={errors.max_players ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.max_players}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Groepsfase">
+              <div className="flex items-center gap-3">
+                <Switch checked={formData.has_group_stage} disabled={!isEditing} onCheckedChange={(v) => updateField("has_group_stage", v)} />
+                <span className="text-xs text-muted-foreground">{formData.has_group_stage ? "Ingeschakeld" : "Uitgeschakeld"}</span>
+              </div>
+            </FieldRow>
+            <FieldRow label="Consolation KO">
+              <div className="flex items-center gap-3">
+                <Switch checked={formData.has_consolation_knockout} disabled={!isEditing} onCheckedChange={(v) => updateField("has_consolation_knockout", v)} />
+                <span className="text-xs text-muted-foreground">{formData.has_consolation_knockout ? "Ingeschakeld" : "Uitgeschakeld"}</span>
+              </div>
+            </FieldRow>
+            <FieldRow label="Tablet scoren">
+              <div className="flex items-center gap-3">
+                <Switch checked={formData.tablet_scoring} disabled={!isEditing} onCheckedChange={(v) => updateField("tablet_scoring", v)} />
+                <span className="text-xs text-muted-foreground">{formData.tablet_scoring ? "Ingeschakeld" : "Uitgeschakeld"}</span>
+              </div>
+            </FieldRow>
+            <FieldRow label="Geld in/uit">
+              <div className="flex items-center gap-3">
+                <Switch checked={formData.money_in_out} disabled={!isEditing} onCheckedChange={(v) => updateField("money_in_out", v)} />
+                <span className="text-xs text-muted-foreground">{formData.money_in_out ? "Ingeschakeld" : "Uitgeschakeld"}</span>
+              </div>
+            </FieldRow>
+          </div>
+        </div>
+
+        {/* Registratie */}
+        <div className="rounded-xl border border-border overflow-hidden">
+          <SectionHeader icon={ClipboardList} title="Registratie & opties" />
+          <div className="py-2">
+            <FieldRow label="Online registratie">
+              <div className="flex items-center gap-3">
+                <Switch checked={formData.allow_online_registration} disabled={!isEditing} onCheckedChange={(v) => updateField("allow_online_registration", v)} />
+                <span className="text-xs text-muted-foreground">{formData.allow_online_registration ? "Toegestaan" : "Uitgeschakeld"}</span>
+              </div>
+            </FieldRow>
+            {formData.allow_online_registration && (
+              <>
+                <FieldRow label="Deadline datum" error={errors.registration_deadline_date}>
+                  {isEditing
+                    ? <Input type="date" value={formatDateForInput(formData.registration_deadline_date)} onChange={(e) => updateField("registration_deadline_date", e.target.value)} className={errors.registration_deadline_date ? "border-red-500" : ""} />
+                    : <DisplayValue>{formatDate(formData.registration_deadline_date)}</DisplayValue>}
+                </FieldRow>
+                <FieldRow label="Deadline uur" error={errors.registration_deadline_time}>
+                  {isEditing
+                    ? <Input type="time" value={formData.registration_deadline_time} onChange={(e) => updateField("registration_deadline_time", e.target.value)} className={errors.registration_deadline_time ? "border-red-500" : ""} />
+                    : <DisplayValue>{formData.registration_deadline_time || "—"}</DisplayValue>}
+                </FieldRow>
+              </>
+            )}
+            <FieldRow label="Inschrijvingsprijs">
+              {isEditing
+                ? <Input type="number" min="0" step="0.01" value={formData.registration_fee ?? ""} onChange={(e) => updateField("registration_fee", e.target.value ? Number(e.target.value) : null)} placeholder="0.00" />
+                : <DisplayValue>
+                    {formData.registration_fee !== null && formData.registration_fee !== undefined
+                      ? formData.registration_fee === 0 ? "Gratis" : `€${formData.registration_fee}`
+                      : "Niet ingesteld"}
+                  </DisplayValue>}
+            </FieldRow>
+          </div>
+        </div>
+
+        {/* Locatie */}
+        <div className="rounded-xl border border-border overflow-hidden">
+          <SectionHeader icon={MapPin} title="Locatie" />
+          <div className="py-2">
+            <FieldRow label="Straat" error={errors.street}>
+              {isEditing
+                ? <Input value={formData.address.street} onChange={(e) => updateField("address", { ...formData.address, street: e.target.value })} className={errors.street ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.address.street}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Huisnummer" error={errors.house_number}>
+              {isEditing
+                ? <Input value={formData.address.house_number} onChange={(e) => updateField("address", { ...formData.address, house_number: e.target.value })} className={errors.house_number ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.address.house_number}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Busnummer">
+              {isEditing
+                ? <Input value={formData.address.bus_number || ""} onChange={(e) => updateField("address", { ...formData.address, bus_number: e.target.value })} />
+                : <DisplayValue>{formData.address.bus_number || "—"}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Postcode" error={errors.postal_code}>
+              {isEditing
+                ? <Input value={formData.address.postal_code} onChange={(e) => updateField("address", { ...formData.address, postal_code: e.target.value })} className={errors.postal_code ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.address.postal_code}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Gemeente" error={errors.city}>
+              {isEditing
+                ? <Input value={formData.address.city} onChange={(e) => updateField("address", { ...formData.address, city: e.target.value })} className={errors.city ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.address.city}</DisplayValue>}
+            </FieldRow>
+            <FieldRow label="Land" error={errors.country}>
+              {isEditing
+                ? <Input value={formData.address.country} onChange={(e) => updateField("address", { ...formData.address, country: e.target.value })} className={errors.country ? "border-red-500" : ""} />
+                : <DisplayValue>{formData.address.country}</DisplayValue>}
+            </FieldRow>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  );
 }

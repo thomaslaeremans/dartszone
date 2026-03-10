@@ -87,7 +87,7 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
     ] : []),
     // Groepen tab (alleen bij groepsfase + upcoming)
     ...(tournament.has_group_stage && tournament.status === 'upcoming'
-      ? [{ value: 'groups', label: 'Groepsfase', icon: <GalleryHorizontalEnd className='w-3 h-3' /> }]
+      ? [{ value: 'groups', label: 'Groepsindeling + Format', icon: <GalleryHorizontalEnd className='w-3 h-3' /> }]
       : []),
     // Groepsfase wedstrijden (lopend)
     ...(tournament.status !== 'upcoming' && tournament.has_group_stage

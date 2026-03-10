@@ -1,6 +1,5 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Trophy } from "lucide-react";
+import { Check, Trophy } from "lucide-react";
 
 interface KnockoutMatch {
   id: number;
@@ -18,11 +17,15 @@ interface KnockoutMatch {
 }
 
 interface VisitorKnockoutProps {
-  tournament: {
-    knockout_matches?: KnockoutMatch[];
-  };
+  tournament: { knockout_matches?: KnockoutMatch[] };
   bracketType: 'main' | 'consolation';
 }
+
+const CARD_HEIGHT = 68;   // px — height of one match card (2 rows + border)
+const CARD_GAP = 16;      // px — gap between cards in the same round
+const HEADER_HEIGHT = 56; // px — round header height
+const COL_WIDTH = 220;    // px — column width
+const COL_GAP = 32;       // px — gap between columns (for connector lines)
 
 export default function VisitorKnockout({ tournament, bracketType }: VisitorKnockoutProps) {
   const matches = tournament.knockout_matches?.filter(m => m.bracket_type === bracketType) || [];
@@ -43,30 +46,29 @@ export default function VisitorKnockout({ tournament, bracketType }: VisitorKnoc
     if (round === 2) return 'Halve Finale';
     if (round === 3) return 'Kwart Finale';
     if (round === 4) return 'Achtste Finale';
+    if (round === 5) return 'Last 32';
     return `Ronde ${round}`;
   };
 
   if (matches.length === 0) {
     return (
-      <div className="pt-4">
-        <Card className="border-dashed bg-background">
-          <CardContent className="pt-6 text-center">
-            <Trophy className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-lg font-semibold mb-2">
-              {bracketType === 'main' ? 'Nog geen knockout schema' : 'Nog geen troost knockout'}
-            </h3>
-            <p className="text-muted-foreground">
-              {bracketType === 'main'
-                ? 'Het knockout schema wordt aangemaakt na de groepsfase.'
-                : 'De troost knockout wordt aangemaakt nadat de eerste ronde is gespeeld.'}
-            </p>
-          </CardContent>
-        </Card>
+      <div className="pt-4 px-4">
+        <div className="border border-dashed rounded-lg p-6 text-center">
+          <Trophy className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+          <h3 className="text-lg font-semibold mb-2">
+            {bracketType === 'main' ? 'Nog geen knockout schema' : 'Nog geen troost knockout'}
+          </h3>
+          <p className="text-muted-foreground">
+            {bracketType === 'main'
+              ? 'Het knockout schema wordt aangemaakt na de groepsfase.'
+              : 'De troost knockout wordt aangemaakt nadat de eerste ronde is gespeeld.'}
+          </p>
+        </div>
       </div>
     );
   }
 
-  // Bye cards for first round
+  // Build bye cards
   const firstRoundMatches = matchesByRound[maxRound] ?? [];
   const firstRoundPositions = new Set(firstRoundMatches.map(m => m.position));
   const secondRoundMatches = matchesByRound[maxRound - 1] ?? [];
@@ -85,121 +87,196 @@ export default function VisitorKnockout({ tournament, bracketType }: VisitorKnoc
     }
   }
 
-  const renderMatchCard = (match: KnockoutMatch) => (
-    <Card key={match.id} className="border border-border">
-      <CardHeader className="pb-2 px-4 py-3">
-        <div className="flex items-center justify-between">
-          <Badge variant="outline" className="text-xs">Match {match.position + 1}</Badge>
-          {match.status === 'completed' && (
-            <Badge className="bg-green-500 text-xs">Afgelopen</Badge>
-          )}
-          {match.status === 'in_progress' && (
-            <Badge className="bg-blue-500 text-xs">Bezig</Badge>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="px-4 pb-3">
-        <div className="space-y-2">
-          <div className={`flex items-center justify-between p-2 rounded ${
-            match.winner?.id === match.player1?.id
-              ? 'bg-green-100 border border-green-300 dark:bg-green-950 dark:border-green-700'
-              : 'bg-muted/50'
-          }`}>
-            <span className="font-medium text-sm truncate">{match.player1?.name || 'TBD'}</span>
-            {match.status === 'completed' && match.player1 && (
-              <span className="font-bold ml-2">{match.player1_legs_won}</span>
-            )}
-          </div>
-          <div className={`flex items-center justify-between p-2 rounded ${
-            match.winner?.id === match.player2?.id
-              ? 'bg-green-100 border border-green-300 dark:bg-green-950 dark:border-green-700'
-              : 'bg-muted/50'
-          }`}>
-            <span className="font-medium text-sm truncate">{match.player2?.name || 'TBD'}</span>
-            {match.status === 'completed' && match.player2 && (
-              <span className="font-bold ml-2">{match.player2_legs_won}</span>
-            )}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+  // For each round, calculate how many slots it has
+  // Round maxRound has firstRoundSlotCount slots
+  // Each subsequent round has half as many
+  const getSlotsForRound = (round: number) => Math.pow(2, round - 1);
+
+  // Get the total number of slots in the first (widest) round
+  const totalSlots = firstRoundSlotCount;
+
+  // Calculate vertical center of a slot in a given round
+  // Slots in round r are spaced: totalSlots / slotsInRound slots apart
+  const getSlotCenterY = (round: number, position: number) => {
+    const slotsInRound = getSlotsForRound(round);
+    const slotHeight = (totalSlots / slotsInRound) * (CARD_HEIGHT + CARD_GAP);
+    return position * slotHeight + slotHeight / 2;
+  };
+
+  // Total content height
+  const totalHeight = totalSlots * (CARD_HEIGHT + CARD_GAP) - CARD_GAP;
+
+  const renderMatchCard = (match: KnockoutMatch, top: number) => (
+    <div
+      key={match.id}
+      className="absolute border rounded-lg overflow-hidden bg-background"
+      style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
+    >
+      <div className={`flex items-center justify-between h-[50%] ${
+        match.winner?.id === match.player1?.id
+          ? 'bg-green-100 border-b border-green-300 dark:bg-green-950 dark:border-green-700'
+          : 'border-b'
+      }`}>
+        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player1?.name || 'TBD'}</span>
+        {match.status === 'completed' && match.player1 && (
+          <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player1_legs_won}</span>
+        )}
+      </div>
+      <div className={`flex items-center justify-between h-[50%] ${
+        match.winner?.id === match.player2?.id
+          ? 'bg-green-100 dark:bg-green-950'
+          : ''
+      }`}>
+        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player2?.name || 'TBD'}</span>
+        {match.status === 'completed' && match.player2 && (
+          <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player2_legs_won}</span>
+        )}
+      </div>
+    </div>
   );
 
-  const renderByeCard = (bye: { position: number; playerName: string }) => (
-    <Card key={`bye-${bye.position}`} className="border border-dashed border-muted-foreground/30 opacity-70">
-      <CardHeader className="pb-2 px-4 py-3">
-        <div className="flex items-center justify-between">
-          <Badge variant="outline" className="text-xs">Match {bye.position + 1}</Badge>
-          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-600 border-blue-200">Bye</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="px-4 pb-3">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between p-2 rounded bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-500">
-            <span className="font-medium text-sm text-blue-700 dark:text-white">{bye.playerName}</span>
-          </div>
-          <div className="flex items-center justify-between p-2 rounded bg-muted/50">
-            <span className="text-sm text-muted-foreground">Bye</span>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+  const renderByeCard = (bye: { position: number; playerName: string }, top: number) => (
+    <div
+      key={`bye-${bye.position}`}
+      className="absolute border border-dashed rounded-lg overflow-hidden opacity-70 bg-background"
+      style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
+    >
+      <div className="flex items-center justify-between h-[50%] px-3 bg-blue-50 dark:bg-blue-950 border-b border-blue-200 dark:border-blue-700">
+        <span className="font-medium text-sm text-blue-700 dark:text-white truncate min-w-0">{bye.playerName}</span>
+        <Badge variant="outline" className="text-xs bg-blue-50 text-blue-600 border-blue-200 ml-2 shrink-0">Bye</Badge>
+      </div>
+      <div className="flex items-center h-[50%] px-3">
+        <span className="text-sm text-muted-foreground">Bye</span>
+      </div>
+    </div>
   );
+
+  // SVG connector lines between rounds
+  const renderConnectors = (round: number, colIndex: number) => {
+    if (round === minRound) return null; // last round has no next
+    const nextRound = round - 1;
+    const slotsInRound = getSlotsForRound(round);
+    const lines: JSX.Element[] = [];
+
+    for (let pos = 0; pos < slotsInRound; pos += 2) {
+      const topCardCenter = getSlotCenterY(round, pos);
+      const bottomCardCenter = getSlotCenterY(round, pos + 1);
+      const nextPos = Math.floor(pos / 2);
+      const nextCardCenter = getSlotCenterY(nextRound, nextPos);
+
+      const midX = COL_GAP / 2;
+      const midY = (topCardCenter + bottomCardCenter) / 2;
+
+      lines.push(
+        <g key={`connector-${round}-${pos}`}>
+          {/* Line from top card to mid */}
+          <line x1={0} y1={topCardCenter} x2={midX} y2={topCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+          {/* Line from bottom card to mid */}
+          <line x1={0} y1={bottomCardCenter} x2={midX} y2={bottomCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+          {/* Vertical connector */}
+          <line x1={midX} y1={topCardCenter} x2={midX} y2={bottomCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+          {/* Line from mid to next card */}
+          <line x1={midX} y1={midY} x2={COL_GAP} y2={nextCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+        </g>
+      );
+    }
+
+    return (
+      <svg
+        key={`svg-${round}`}
+        style={{
+          position: 'absolute',
+          left: COL_WIDTH,
+          top: HEADER_HEIGHT,
+          width: COL_GAP,
+          height: totalHeight,
+          overflow: 'visible',
+        }}
+        className="text-foreground"
+      >
+        {lines}
+      </svg>
+    );
+  };
 
   return (
-    <div className="pt-4 space-y-6">
-      <h2 className="text-2xl font-bold">
-        {bracketType === 'main' ? 'Knockout Schema' : 'Troost Knockout'}
-      </h2>
-
-      <div className="overflow-x-auto pb-4">
-        <div className="inline-flex gap-4">
-          {rounds.map((round) => {
-            const isFirstRound = round === maxRound;
-            const roundMatches = matchesByRound[round].sort((a, b) => a.position - b.position);
-
-            let firstRoundSlots: Array<
-              { type: 'match'; match: KnockoutMatch } |
-              { type: 'bye'; position: number; playerName: string }
-            > = [];
-
-            if (isFirstRound && byeCards.length > 0) {
-              const allPositions = Array.from(new Set([
-                ...firstRoundMatches.map(m => m.position),
-                ...byeCards.map(b => b.position),
-              ])).sort((a, b) => a - b);
-
-              allPositions.forEach(pos => {
-                const match = firstRoundMatches.find(m => m.position === pos);
-                if (match) {
-                  firstRoundSlots.push({ type: 'match', match });
-                } else {
-                  const bye = byeCards.find(b => b.position === pos);
-                  if (bye) firstRoundSlots.push({ type: 'bye', ...bye });
-                }
-              });
-            }
-
-            const useSlots = isFirstRound && byeCards.length > 0;
+    <div className="pt-4">
+      <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
+        <div
+          className="relative pb-4"
+          style={{
+            width: rounds.length * (COL_WIDTH + COL_GAP) - COL_GAP,
+            minWidth: 'max-content',
+          }}
+        >
+          {rounds.map((round, colIndex) => {
+            const roundMatches = matchesByRound[round] ?? [];
+            const total = roundMatches.length;
+            const completed = roundMatches.filter(m => m.status === 'completed').length;
+            const allDone = total > 0 && completed === total;
+            const sampleMatch = roundMatches[0];
+            const legs = sampleMatch?.legs ?? '?';
+            const startScore = sampleMatch?.start_score ?? '?';
+            const slotsInRound = getSlotsForRound(round);
+            const left = colIndex * (COL_WIDTH + COL_GAP);
 
             return (
-              <div key={round} className="flex flex-col gap-2 w-[250px] flex-shrink-0">
-                <h3 className="font-bold text-sm text-center mb-2 bg-red-100 border border-red-700 text-red-700 dark:bg-red-950 dark:text-red-400 p-2 rounded-lg">
-                  {getRoundName(round)}
-                </h3>
-                <div className="flex flex-col justify-around h-full gap-4">
-                  {useSlots
-                    ? firstRoundSlots.map(slot =>
-                        slot.type === 'bye'
-                          ? renderByeCard(slot)
-                          : renderMatchCard(slot.match)
-                      )
-                    : roundMatches.map(match => renderMatchCard(match))
-                  }
+              <div
+                key={round}
+                style={{ position: 'absolute', left, top: 0, width: COL_WIDTH }}
+              >
+                {/* Round header */}
+                <div
+                  className={`flex items-center justify-between px-3 py-2 border-b-2 border-red-600 rounded-t-lg ${
+                    allDone ? 'bg-green-600 text-white' : 'bg-muted/50'
+                  }`}
+                  style={{ height: HEADER_HEIGHT }}
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm">{getRoundName(round)}</span>
+                      <span className={`text-xs ${allDone ? 'text-white/70' : 'text-muted-foreground'}`}>{completed}/{total}</span>
+                    </div>
+                    <span className={`text-xs ${allDone ? 'text-white/70' : 'text-muted-foreground'}`}>
+                      Best of {legs} legs ({startScore})
+                    </span>
+                  </div>
+                  {allDone && (
+                    <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center shrink-0">
+                      <Check className="w-4 h-4 text-white" />
+                    </div>
+                  )}
                 </div>
+
+                {/* Cards area */}
+                <div className="relative" style={{ height: totalHeight }}>
+                  {Array.from({ length: slotsInRound }).map((_, position) => {
+                    const centerY = getSlotCenterY(round, position);
+                    const top = centerY - CARD_HEIGHT / 2;
+
+                    if (round === maxRound) {
+                      // First round: check for matches and byes
+                      const match = firstRoundMatches.find(m => m.position === position);
+                      if (match) return renderMatchCard(match, top);
+                      const bye = byeCards.find(b => b.position === position);
+                      if (bye) return renderByeCard(bye, top);
+                      return null;
+                    } else {
+                      const match = roundMatches.find(m => m.position === position);
+                      if (match) return renderMatchCard(match, top);
+                      return null;
+                    }
+                  })}
+                </div>
+
+                {/* Connector lines to next round */}
+                {renderConnectors(round, colIndex)}
               </div>
             );
           })}
+
+          {/* Spacer div to give the container the right total dimensions */}
+          <div style={{ height: totalHeight + HEADER_HEIGHT, width: rounds.length * (COL_WIDTH + COL_GAP) - COL_GAP }} />
         </div>
       </div>
     </div>

@@ -22,10 +22,10 @@ export default function DashboardLayout() {
 
   return (
     <SidebarProvider style={{ "--sidebar-width-icon": "4rem" } as React.CSSProperties}>
-      <div className="flex min-h-screen w-full">
+      <div className="flex min-h-screen w-full overflow-x-hidden">
         <AppSidebar />
 
-        <div className="flex flex-col flex-1 sm:ring-4 ring-inset ring-sidebar sm:rounded-3xl bg-background sm:my-1 sm:mr-1">
+        <div className="flex flex-col flex-1 min-w-0 overflow-x-hidden bg-background">
 
           {/* HEADER */}
           <header className="sticky top-0 z-10 px-4 h-16 flex items-center justify-between border-b border-sidebar bg-background/80 backdrop-blur mt-3 mx-3">
