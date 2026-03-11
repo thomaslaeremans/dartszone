@@ -4,7 +4,7 @@ import { useOrientation } from '@/hooks/useOrientation';
 import { tabletService, TabletMatch } from '@/services/tabletService';
 import { GameSettings } from '@/types/GameSettings';
 import { Loader2, ArrowLeft } from 'lucide-react';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/Logo.png';
 
 import PortraitView from '@/pages/QuickGame/PortraitView';
 import LandscapeView from '@/pages/QuickGame/LandscapeView';
