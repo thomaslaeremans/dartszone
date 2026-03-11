@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { tabletService } from '@/services/tabletService';
 import { Wifi, QrCode, AlertCircle, Loader2 } from 'lucide-react';
@@ -10,16 +10,7 @@ export default function TabletConnect() {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const codeFromUrl = searchParams.get('code');
-    if (codeFromUrl) {
-      setCode(codeFromUrl.toUpperCase());
-      // Auto-verbinden
-      handleConnectWithCode(codeFromUrl.toUpperCase());
-    }
-  }, [searchParams]);
-
-  const handleConnectWithCode = async (c: string) => {
+  const handleConnectWithCode = useCallback(async (c: string) => {
     setLoading(true);
     setError('');
     try {
@@ -35,7 +26,15 @@ export default function TabletConnect() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
+
+  useEffect(() => {
+    const codeFromUrl = searchParams.get('code');
+    if (codeFromUrl) {
+      setCode(codeFromUrl.toUpperCase());
+      handleConnectWithCode(codeFromUrl.toUpperCase());
+    }
+  }, [searchParams, handleConnectWithCode]);
 
   const handleConnect = async () => {
     if (!code.trim()) {
@@ -47,7 +46,6 @@ export default function TabletConnect() {
 
   return (
     <div className="min-h-screen bg-gray-950 flex flex-col items-center justify-center p-6">
-      {/* Logo / header */}
       <div className="mb-10 text-center">
         <div className="flex items-center justify-center gap-3 mb-3">
           <div className="bg-blue-600 rounded-xl p-3">
@@ -58,7 +56,6 @@ export default function TabletConnect() {
         <p className="text-gray-400 text-lg">Tablet Scoring</p>
       </div>
 
-      {/* Card */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8 w-full max-w-sm shadow-2xl">
         <h2 className="text-white text-xl font-semibold mb-1">Blok koppelen</h2>
         <p className="text-gray-400 text-sm mb-6">
