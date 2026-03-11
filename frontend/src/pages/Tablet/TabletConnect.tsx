@@ -1,24 +1,29 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { tabletService } from '@/services/tabletService';
 import { Wifi, QrCode, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function TabletConnect() {
+  const [searchParams] = useSearchParams();
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const handleConnect = async () => {
-    if (!code.trim()) {
-      setError('Voer een code in.');
-      return;
+  useEffect(() => {
+    const codeFromUrl = searchParams.get('code');
+    if (codeFromUrl) {
+      setCode(codeFromUrl.toUpperCase());
+      // Auto-verbinden
+      handleConnectWithCode(codeFromUrl.toUpperCase());
     }
+  }, [searchParams]);
+
+  const handleConnectWithCode = async (c: string) => {
     setLoading(true);
     setError('');
-
     try {
-      const data = await tabletService.connect(code.trim());
+      const data = await tabletService.connect(c.trim());
       localStorage.setItem('tablet_token', data.token);
       localStorage.setItem('tablet_block_id', String(data.block_id));
       localStorage.setItem('tablet_block_name', data.block_name);
@@ -30,6 +35,14 @@ export default function TabletConnect() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleConnect = async () => {
+    if (!code.trim()) {
+      setError('Voer een code in.');
+      return;
+    }
+    await handleConnectWithCode(code.trim());
   };
 
   return (

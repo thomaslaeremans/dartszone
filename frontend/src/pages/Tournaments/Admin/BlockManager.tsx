@@ -505,8 +505,9 @@ function QrDialog({
   onReset: () => void;
   copied: boolean;
 }) {
-  // Genereer eenvoudige QR-weergave via Google Charts API (publiek, geen npm nodig)
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(block.qr_code)}`;
+  // Genereer QR met volledige URL zodat tablet direct verbindt na scannen
+  const tabletUrl = `${window.location.origin}/tablet?code=${block.qr_code}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(tabletUrl)}`;
 
   return (
     <Dialog open onOpenChange={onClose}>
