@@ -26,7 +26,7 @@ import CreateLobby from "@/pages/Online/CreateLobby";
 import LobbyDartboard from "@/pages/Online/LobbyDartboard";
 import LobbyEndGame from "@/pages/Online/LobbyEndGame";
 import EmailVerified from "@/pages/EmailVerified";
-import MatchReplay from "@/pages/Tournaments/Matchreplay";
+import MatchReplay from "@/pages/Tournaments/MatchReplay";
 
 // Tablet Scoring
 import TabletConnect from "./pages/Tablet/TabletConnect";
