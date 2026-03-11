@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { tabletService, TabletMatch } from '@/services/tabletService';
 import { Trophy, ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/Logo.png';
 
 export default function TabletEndGame() {
   const location = useLocation();

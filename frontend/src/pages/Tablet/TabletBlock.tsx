@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { tabletService, TabletMatch } from '@/services/tabletService';
 import { RefreshCw, LogOut, WifiOff, Trophy, Clock, CheckCircle2, ChevronRight, Loader2 } from 'lucide-react';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/Logo.png';
 
 export default function TabletBlock() {
   const [matches, setMatches] = useState<TabletMatch[]>([]);
