@@ -32,7 +32,7 @@ class TournamentController extends Controller
             'description' => 'nullable|string',
             'tournament_type' => 'required|in:enkel,dubbel',
             'gender' => 'required|in:heren,dames,gemengd,aspiranten,junioren,g-darts,ander',
-            'start_date' => 'required|date|after:today',
+            'start_date' => 'required|date|after_or_equal:today',
             'start_time' => 'required',
             'max_players' => 'required|integer|min:2|max:128',
             'has_group_stage' => 'boolean',

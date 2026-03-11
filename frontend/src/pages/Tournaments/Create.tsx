@@ -114,10 +114,11 @@ export default function CreateTournament() {
       newErrors.start_date = "Startdatum is verplicht";
     } else {
       const selectedDate = new Date(formData.start_date);
+      selectedDate.setHours(0, 0, 0, 0);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       if (selectedDate < today) {
-        newErrors.start_date = "Startdatum moet in de toekomst liggen";
+        newErrors.start_date = "Startdatum moet vandaag of in de toekomst liggen";
       }
     }
 
