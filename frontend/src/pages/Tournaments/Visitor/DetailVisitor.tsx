@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, UserPlus, Info, GalleryHorizontalEnd, Network } from 'lucide-react';
+import { ArrowLeft, UserPlus, Info, GalleryHorizontalEnd, Network, Trophy } from 'lucide-react';
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import TournamentInfo from "./TournamentInfo";
 import VisitorGroups from "./VisitorGroups";
 import VisitorKnockout from "./VisitorKnockout";
+import TournamentResults from "@/pages/Tournaments/TournamentResults";
 import { tournamentAPI } from '@/services/tournamentService';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
@@ -59,6 +60,9 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
       : []),
     ...(isOngoing && localTournament.has_consolation_knockout
       ? [{ value: 'consolation', label: 'Troost Knockout', icon: <Network className="w-3 h-3" /> }]
+      : []),
+    ...(localTournament.status === 'completed'
+      ? [{ value: 'results', label: 'Resultaten', icon: <Trophy className="w-3 h-3" /> }]
       : []),
   ];
 
@@ -219,6 +223,11 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
         {isOngoing && localTournament.has_consolation_knockout && (
           <TabsContent value="consolation" className="mt-2 px-0">
             <VisitorKnockout tournament={localTournament} bracketType="consolation" />
+          </TabsContent>
+        )}
+        {localTournament.status === 'completed' && (
+          <TabsContent value="results">
+            <TournamentResults tournamentId={localTournament.id} />
           </TabsContent>
         )}
       </Tabs>

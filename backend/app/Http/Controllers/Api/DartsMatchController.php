@@ -34,6 +34,19 @@ class DartsMatchController extends Controller
             $legsHistory = $request->input('legsHistory', []);
             $settings   = $request->input('settings', []);
 
+            // Bepaal winner_user_id op basis van winnende spelersnaam
+            $winnerUserId = null;
+            foreach ($players as $player) {
+                $userId = is_array($player) ? ($player['userId'] ?? null) : null;
+                $index  = is_array($player) ? ($player['index'] ?? 0) : 0;
+                if ($userId && isset($settings['players'][$index]) && $settings['players'][$index] === $winner) {
+                    $winnerUserId = $userId;
+                    break;
+                }
+            }
+
+            $match->update(['winner_user_id' => $winnerUserId]);
+
             foreach ($players as $player) {
                 $userId = is_array($player) ? ($player['userId'] ?? null) : null;
                 $index = is_array($player) ? ($player['index'] ?? 0) : 0;
@@ -161,11 +174,7 @@ class DartsMatchController extends Controller
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($match) use ($userId) {
-                // Check of deze user heeft gewonnen
-                $userPlayer = $match->players->firstWhere('user_id', $userId);
-                $didWin = $userPlayer && $userPlayer->legs_won > ($match->legs_won[0] + $match->legs_won[1]) / 2;
-
-                $match->user_won = $didWin; // ← Add custom field
+                $match->user_won = $match->winner_user_id === $userId;
                 return $match;
             });
 

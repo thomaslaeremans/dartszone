@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Badge } from "@/components/ui/badge";
 import { Check, Trophy } from "lucide-react";
 
@@ -12,12 +13,14 @@ interface KnockoutMatch {
   winner?: { id: number; name: string };
   player1_legs_won: number;
   player2_legs_won: number;
+  player1_average?: number | null;
+  player2_average?: number | null;
   legs: number;
   start_score: number;
 }
 
 interface VisitorKnockoutProps {
-  tournament: { knockout_matches?: KnockoutMatch[] };
+  tournament: { id: number; knockout_matches?: KnockoutMatch[] };
   bracketType: 'main' | 'consolation';
 }
 
@@ -29,6 +32,7 @@ const COL_GAP = 32;       // px — gap between columns (for connector lines)
 
 export default function VisitorKnockout({ tournament, bracketType }: VisitorKnockoutProps) {
   const matches = tournament.knockout_matches?.filter(m => m.bracket_type === bracketType) || [];
+  const navigate = useNavigate();
 
   const matchesByRound: Record<number, KnockoutMatch[]> = {};
   matches.forEach(match => {
@@ -109,7 +113,8 @@ export default function VisitorKnockout({ tournament, bracketType }: VisitorKnoc
   const renderMatchCard = (match: KnockoutMatch, top: number) => (
     <div
       key={match.id}
-      className="absolute border rounded-lg overflow-hidden bg-background"
+      onClick={() => match.status === 'completed' && navigate(`/tournaments/${tournament.id}/matches/${match.id}`)}
+      className={`absolute border rounded-lg overflow-hidden bg-background ${match.status === 'completed' ? 'cursor-pointer hover:border-primary transition-colors' : ''}`}
       style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
     >
       <div className={`flex items-center justify-between h-[50%] ${
@@ -117,7 +122,12 @@ export default function VisitorKnockout({ tournament, bracketType }: VisitorKnoc
           ? 'bg-green-100 border-b border-green-300 dark:bg-green-950 dark:border-green-700'
           : 'border-b'
       }`}>
-        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player1?.name || 'TBD'}</span>
+        <div className="flex items-center gap-1.5 min-w-0 px-3 flex-1">
+          <span className="font-medium text-sm truncate min-w-0">{match.player1?.name || 'TBD'}</span>
+          {match.status === 'completed' && match.player1_average != null && (
+            <span className="text-xs text-muted-foreground shrink-0">{Number(match.player1_average).toFixed(2)}</span>
+          )}
+        </div>
         {match.status === 'completed' && match.player1 && (
           <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player1_legs_won}</span>
         )}
@@ -127,7 +137,12 @@ export default function VisitorKnockout({ tournament, bracketType }: VisitorKnoc
           ? 'bg-green-100 dark:bg-green-950'
           : ''
       }`}>
-        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player2?.name || 'TBD'}</span>
+        <div className="flex items-center gap-1.5 min-w-0 px-3 flex-1">
+          <span className="font-medium text-sm truncate min-w-0">{match.player2?.name || 'TBD'}</span>
+          {match.status === 'completed' && match.player2_average != null && (
+            <span className="text-xs text-muted-foreground shrink-0">{Number(match.player2_average).toFixed(2)}</span>
+          )}
+        </div>
         {match.status === 'completed' && match.player2 && (
           <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player2_legs_won}</span>
         )}

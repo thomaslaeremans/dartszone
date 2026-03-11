@@ -45,6 +45,8 @@ export interface TabletMatch {
   winner: { id: number; name: string } | null;
   player1_legs_won: number;
   player2_legs_won: number;
+  player1_average: number | null;
+  player2_average: number | null;
   legs: number;
   start_score: number;
   match_number: number;
@@ -78,14 +80,25 @@ export const tabletService = {
     matchId: number,
     player1Legs: number,
     player2Legs: number,
-    matchType: 'group' | 'knockout'
+    matchType: 'group' | 'knockout',
+    player1Average?: number,
+    player2Average?: number,
+    matchData?: { history: any[]; legs_history: any[][]; checkout_darts: number },
   ) => {
     const response = await tabletApi.post(`/tablet/matches/${matchId}/score`, {
       player1_legs_won: player1Legs,
       player2_legs_won: player2Legs,
       match_type: matchType,
+      player1_average: player1Average ?? null,
+      player2_average: player2Average ?? null,
+      match_data: matchData ?? null,
     });
     return response.data;
+  },
+
+  getTournamentAverages: async (): Promise<Record<number, number>> => {
+    const response = await tabletApi.get('/tablet/tournament-averages');
+    return response.data.averages;
   },
 
   heartbeat: async () => {

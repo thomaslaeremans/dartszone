@@ -23,6 +23,7 @@ type LandscapeProps = {
     disabled?: boolean;
     fullscreen?: boolean;
     onLegFinished?: (legHistory: { player: number; score: number }[]) => void;
+    onMatchFinished?: (payload: { winner: string; legsWon: number[]; matchHistory: any[]; legsHistory: any[][]; checkoutDarts: number }) => void;
 };
 
 export default function LandscapeView({
@@ -43,6 +44,7 @@ export default function LandscapeView({
     disabled = false,
     fullscreen = false,
     onLegFinished,
+    onMatchFinished,
 }: LandscapeProps) {
     const navigate = useNavigate();
     const legsToWin = Math.ceil(Number(settings.bestOf) / 2);
@@ -168,17 +170,27 @@ export default function LandscapeView({
         onLegFinished?.(updatedHistory);
 
         if (updatedLegs[currentPlayer] >= legsToWin) {
-            navigate("/endgame", {
-                state: {
+            if (onMatchFinished) {
+                onMatchFinished({
                     winner: settings.players[currentPlayer],
-                    settings,
                     legsWon: updatedLegs,
-                    scores: updatedScores,
-                    history: newMatchHistory,
+                    matchHistory: newLegsHistory.flat(),
                     legsHistory: newLegsHistory,
                     checkoutDarts: dartsUsed,
-                },
-            });
+                });
+            } else {
+                navigate("/endgame", {
+                    state: {
+                        winner: settings.players[currentPlayer],
+                        settings,
+                        legsWon: updatedLegs,
+                        scores: updatedScores,
+                        history: newMatchHistory,
+                        legsHistory: newLegsHistory,
+                        checkoutDarts: dartsUsed,
+                    },
+                });
+            }
             return;
         }
 

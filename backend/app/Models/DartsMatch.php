@@ -12,6 +12,7 @@ class DartsMatch extends Model
     protected $fillable = [
         'settings',
         'winner',
+        'winner_user_id',
         'legs_won',
         'match_history',
         'legs_history',

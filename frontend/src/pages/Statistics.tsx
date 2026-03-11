@@ -41,7 +41,12 @@ export default function Statistics() {
     m.players?.some(p => p.user_id === user?.id)
   );
 
-  const totalWins = myMatches.filter(m => m.winner === user?.name).length;
+  // Hulpfunctie: geeft de player_index van de ingelogde gebruiker in een match
+  function getMyIndex(m: Match): number {
+    return m.players?.find(p => p.user_id === user?.id)?.player_index ?? 0;
+  }
+
+  const totalWins = myMatches.filter(m => m.winner_user_id === user?.id).length;
   const totalLosses = myMatches.length - totalWins;
 
   const allMyPlayerStats = myMatches.flatMap(m =>
@@ -55,9 +60,10 @@ export default function Statistics() {
     let total = 0;
     let count = 0;
     for (const m of myMatches) {
-      const history = m.match_history ?? [];
+      const idx = getMyIndex(m);
+      const history = (m.legs_history ?? []).flat();
       const playerThrows = history
-        .filter((h: any) => h.player === 0)
+        .filter((h: any) => h.player === idx)
         .slice(0, 3);
       const sum = playerThrows.reduce((s: number, h: any) => s + h.score, 0);
       const darts = playerThrows.length * 3;
@@ -82,8 +88,7 @@ export default function Statistics() {
   const monthlyData = (() => {
     const map: Record<string, { total: number; count: number }> = {};
     for (const m of matches) {
-      const myPlayer = (m.players ?? []).find(p => p.user_id === user?.id)
-        ?? (m.players ?? []).find(p => p.player_index === 0);
+      const myPlayer = (m.players ?? []).find(p => p.user_id === user?.id);
       if (!myPlayer) continue;
       const avg = parseFloat(String(myPlayer.average ?? 0));
       if (!avg || isNaN(avg)) continue;

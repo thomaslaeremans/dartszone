@@ -43,6 +43,7 @@ export interface Match {
   id: number;
   settings: MatchData['settings'];
   winner: string;
+  winner_user_id: number | null;
   legs_won: number[];
   match_history: any[];
   legs_history: any[][];

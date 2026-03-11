@@ -17,6 +17,7 @@ Route::post('/email/resend', [AuthController::class, 'resendVerification']);
 Route::get('/health', function () {
     return response()->json(['status' => 'ok']);
 });
+Route::get('/tournaments/{tournamentId}/results', [TabletController::class, 'getTournamentResults']);
 
 // Email verification route
 Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
@@ -27,6 +28,7 @@ Route::post('/tablet/connect', [TabletController::class, 'connect']);
 
 Route::middleware(\App\Http\Middleware\TabletSessionMiddleware::class)->group(function () {
     Route::get('/tablet/block', [TabletController::class, 'getBlock']);
+    Route::get('/tablet/tournament-averages', [TabletController::class, 'getTournamentAverages']);
     Route::post('/tablet/matches/{id}/start', [TabletController::class, 'startMatch']);
     Route::post('/tablet/matches/{id}/score', [TabletController::class, 'updateScore']);
     Route::post('/tablet/heartbeat', [TabletController::class, 'heartbeat']);
@@ -58,6 +60,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']);
     Route::post('/tournaments/{id}/start-knockout', [TournamentController::class, 'startKnockout']);
     Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']);
+    Route::get('/tournaments/{id}/matches/{matchId}', [TournamentController::class, 'getMatchDetail']);
     Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']);
 
     // Tablet blok-beheer (admin)

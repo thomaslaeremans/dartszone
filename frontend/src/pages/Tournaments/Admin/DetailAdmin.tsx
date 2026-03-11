@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Settings, Users, GalleryHorizontalEnd, Network, Tablet } from 'lucide-react';
+import { ArrowLeft, Settings, Users, GalleryHorizontalEnd, Network, Tablet, Trophy } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import TournamentInfo from './TournamentInfo';
 import TournamentPlayers from './TournamentPlayers';
@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import TournamentKnockout from './TournamentKnockout';
 import TournamentConsolationKnockout from './TournamentconsolationKnockout';
 import BlockManager from './BlockManager';
+import TournamentResults from '@/pages/Tournaments/TournamentResults';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
@@ -101,6 +102,9 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
     // Tablet tab: altijd zichtbaar als tablet_scoring aan staat
     ...(tournament.tablet_scoring
       ? [{ value: 'tablets', label: 'Tablets', icon: <Tablet className='w-3 h-3' /> }]
+      : []),
+    ...(tournament.status === 'completed'
+      ? [{ value: 'results', label: 'Resultaten', icon: <Trophy className='w-3 h-3' /> }]
       : []),
   ];
 
@@ -209,6 +213,13 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
         {tournament.tablet_scoring && (
           <TabsContent value="tablets">
             <BlockManager tournament={tournament} onUpdate={onUpdate} />
+          </TabsContent>
+        )}
+
+        {/* Resultaten tab */}
+        {tournament.status === 'completed' && (
+          <TabsContent value="results">
+            <TournamentResults tournamentId={tournament.id} />
           </TabsContent>
         )}
       </Tabs>

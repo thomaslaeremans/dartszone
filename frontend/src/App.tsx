@@ -26,6 +26,7 @@ import CreateLobby from "@/pages/Online/CreateLobby";
 import LobbyDartboard from "@/pages/Online/LobbyDartboard";
 import LobbyEndGame from "@/pages/Online/LobbyEndGame";
 import EmailVerified from "@/pages/EmailVerified";
+import MatchReplay from "@/pages/Tournaments/Matchreplay";
 
 // Tablet Scoring
 import TabletConnect from "./pages/Tablet/TabletConnect";
@@ -92,6 +93,7 @@ function AppRoutes() {
         <Route path="/tournaments" element={<TournamentOverview/>}/>
         <Route path="/tournaments/create" element={<CreateTournament/>}/>
         <Route path="/tournaments/:id" element={<TournamentDetail/>}/>
+        <Route path="/tournaments/:tournamentId/matches/:matchId" element={<MatchReplay/>}/>
 
         <Route path="/profile" element={<Profile />} />
         <Route path="/profile/edit-profile" element={<EditProfile />}/>

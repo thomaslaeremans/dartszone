@@ -17,6 +17,8 @@ interface Match {
   winner?: { id: number; name: string };
   player1_legs_won: number;
   player2_legs_won: number;
+  player1_average?: number | null;
+  player2_average?: number | null;
 }
 
 interface Group {
@@ -258,11 +260,21 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
                           {/* Players + scores */}
                           <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                             <div className="flex items-center justify-between gap-2">
-                              <span className={`text-sm truncate ${isCompleted ? p1Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>{match.player1.name}</span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className={`text-sm truncate ${isCompleted ? p1Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>{match.player1.name}</span>
+                                {isCompleted && match.player1_average != null && (
+                                  <span className="text-xs text-muted-foreground shrink-0">{Number(match.player1_average).toFixed(2)}</span>
+                                )}
+                              </div>
                               {isCompleted && <span className={`text-sm font-bold shrink-0 ${p1Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>{match.player1_legs_won}</span>}
                             </div>
                             <div className="flex items-center justify-between gap-2">
-                              <span className={`text-sm truncate ${isCompleted ? p2Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>{match.player2.name}</span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className={`text-sm truncate ${isCompleted ? p2Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>{match.player2.name}</span>
+                                {isCompleted && match.player2_average != null && (
+                                  <span className="text-xs text-muted-foreground shrink-0">{Number(match.player2_average).toFixed(2)}</span>
+                                )}
+                              </div>
                               {isCompleted && <span className={`text-sm font-bold shrink-0 ${p2Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>{match.player2_legs_won}</span>}
                             </div>
                           </div>

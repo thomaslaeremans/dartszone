@@ -19,13 +19,17 @@ class KnockoutMatch extends Model
         'status',
         'player1_legs_won',
         'player2_legs_won',
+        'player1_average',
+        'player2_average',
+        'match_data',
         'legs',
         'start_score',
         'played_at',
     ];
 
     protected $casts = [
-        'played_at' => 'datetime',
+        'match_data' => 'array',
+        'played_at'  => 'datetime',
     ];
 
     public function tournament(): BelongsTo

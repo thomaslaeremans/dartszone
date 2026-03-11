@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Badge } from "@/components/ui/badge";
 import { Users, Trophy, Swords, TrendingUp } from "lucide-react";
 
@@ -10,6 +11,8 @@ interface Match {
   winner?: { id: number; name: string };
   player1_legs_won: number;
   player2_legs_won: number;
+  player1_average?: number | null;
+  player2_average?: number | null;
 }
 
 interface Group {
@@ -77,12 +80,14 @@ function calculateStandings(group: Group): Standing[] {
 
 interface VisitorGroupsProps {
   tournament: {
+    id: number;
     groups?: Group[];
   };
 }
 
 export default function VisitorGroups({ tournament }: VisitorGroupsProps) {
   const groups = tournament.groups || [];
+  const navigate = useNavigate();
 
   if (groups.length === 0) {
     return (
@@ -224,41 +229,65 @@ export default function VisitorGroups({ tournament }: VisitorGroupsProps) {
                       const p2Won = match.winner?.id === match.player2?.id;
 
                       return (
-                        <div key={match.id} className={`flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-muted/50 ${realMatches.indexOf(match) % 2 !== 0 ? 'bg-muted/30' : ''}`}>
-                          {/* Player 1 */}
-                          <span className={`text-sm flex-1 text-right truncate min-w-0 ${
+                        <div
+                          key={match.id}
+                          onClick={() => isCompleted && navigate(`/tournaments/${tournament.id}/matches/${match.id}`)}
+                          className={`flex items-center gap-3 px-2 py-2 rounded-lg ${
                             isCompleted
-                              ? p1Won ? 'font-bold text-foreground' : 'text-muted-foreground'
-                              : 'text-foreground'
-                          }`}>
-                            {match.player1?.name}
-                          </span>
+                              ? 'cursor-pointer hover:bg-muted/70 active:bg-muted'
+                              : realMatches.indexOf(match) % 2 !== 0 ? 'bg-muted/30' : 'hover:bg-muted/50'
+                          } ${realMatches.indexOf(match) % 2 !== 0 && !isCompleted ? 'bg-muted/30' : ''}`}
+                        >
+                          {/* Match number */}
+                          <span className="w-6 h-6 rounded bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground shrink-0">{match.match_number}</span>
 
-                          {/* Score */}
-                          <div className="shrink-0 flex items-center gap-1">
-                            {isCompleted ? (
-                              <>
-                                <span className={`text-sm font-bold w-5 text-center rounded ${p1Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
-                                  {match.player1_legs_won}
+                          {/* Players vertical */}
+                          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                            <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                <span className={`text-sm truncate ${isCompleted ? p1Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>
+                                  {match.player1?.name}
                                 </span>
-                                <span className="text-muted-foreground text-xs">-</span>
-                                <span className={`text-sm font-bold w-5 text-center rounded ${p2Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
-                                  {match.player2_legs_won}
+                                {isCompleted && match.player1_average != null && (
+                                  <span className="text-xs text-muted-foreground shrink-0">{Number(match.player1_average).toFixed(2)}</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                <span className={`text-sm truncate ${isCompleted ? p2Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>
+                                  {match.player2?.name}
                                 </span>
-                              </>
-                            ) : (
-                              <span className="text-xs text-muted-foreground w-12 text-center">vs</span>
-                            )}
+                                {isCompleted && match.player2_average != null && (
+                                  <span className="text-xs text-muted-foreground shrink-0">{Number(match.player2_average).toFixed(2)}</span>
+                                )}
+                              </div>
+                            </div>
                           </div>
 
-                          {/* Player 2 */}
-                          <span className={`text-sm flex-1 text-left truncate min-w-0 ${
-                            isCompleted
-                              ? p2Won ? 'font-bold text-foreground' : 'text-muted-foreground'
-                              : 'text-foreground'
-                          }`}>
-                            {match.player2?.name}
-                          </span>
+                          {/* Score box */}
+                          {isCompleted ? (
+                            <div className="shrink-0 bg-muted rounded-lg px-3 py-1 flex flex-col items-center gap-0.5 min-w-[2.5rem]">
+                              <span className={`text-sm font-black leading-tight ${p1Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                                {match.player1_legs_won}
+                              </span>
+                              <span className={`text-sm font-black leading-tight ${p2Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>
+                                {match.player2_legs_won}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground shrink-0">vs</span>
+                          )}
+
+                          {/* Status badge */}
+                          {!isCompleted && (
+                            <Badge className={`text-xs shrink-0 ${
+                              match.status === 'in_progress' ? 'bg-blue-100 text-blue-700 border border-blue-600 dark:bg-blue-950 dark:text-blue-400'
+                              : 'bg-muted text-muted-foreground border'
+                            }`}>
+                              {match.status === 'in_progress' ? 'Bezig' : 'Gepland'}
+                            </Badge>
+                          )}
                         </div>
                       );
                     })}

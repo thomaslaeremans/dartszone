@@ -86,6 +86,8 @@ class TabletController extends Controller
                     'winner'           => $match->winner ? ['id' => $match->winner->id, 'name' => $match->winner->name] : null,
                     'player1_legs_won' => $match->player1_legs_won,
                     'player2_legs_won' => $match->player2_legs_won,
+                    'player1_average'  => $match->player1_average,
+                    'player2_average'  => $match->player2_average,
                     'legs'             => $group->legs ?? 1,
                     'start_score'      => $group->start_score ?? 501,
                     'match_number'     => $match->match_number,
@@ -110,6 +112,8 @@ class TabletController extends Controller
                 'winner'           => $match->winner ? ['id' => $match->winner->id, 'name' => $match->winner->name] : null,
                 'player1_legs_won' => $match->player1_legs_won,
                 'player2_legs_won' => $match->player2_legs_won,
+                'player1_average'  => $match->player1_average,
+                'player2_average'  => $match->player2_average,
                 'legs'             => $match->legs,
                 'start_score'      => $match->start_score ?? 501,
                 'match_number'     => $match->position,
@@ -140,6 +144,9 @@ class TabletController extends Controller
             'player1_legs_won' => 'required|integer|min:0',
             'player2_legs_won' => 'required|integer|min:0',
             'match_type'       => 'required|in:group,knockout',
+            'player1_average'  => 'nullable|numeric|min:0',
+            'player2_average'  => 'nullable|numeric|min:0',
+            'match_data'       => 'nullable|array',
         ]);
 
         try {
@@ -172,6 +179,9 @@ class TabletController extends Controller
                 $match->update([
                     'player1_legs_won' => $validated['player1_legs_won'],
                     'player2_legs_won' => $validated['player2_legs_won'],
+                    'player1_average'  => $validated['player1_average'] ?? null,
+                    'player2_average'  => $validated['player2_average'] ?? null,
+                    'match_data'       => $validated['match_data'] ?? null,
                     'winner_id'        => $isComplete ? $winnerId : null,
                     'status'           => $isComplete ? 'completed' : 'in_progress',
                     'played_at'        => $isComplete ? now() : $match->played_at,
@@ -206,6 +216,9 @@ class TabletController extends Controller
                 $match->update([
                     'player1_legs_won' => $validated['player1_legs_won'],
                     'player2_legs_won' => $validated['player2_legs_won'],
+                    'player1_average'  => $validated['player1_average'] ?? null,
+                    'player2_average'  => $validated['player2_average'] ?? null,
+                    'match_data'       => $validated['match_data'] ?? null,
                     'winner_id'        => $isComplete ? $winnerId : null,
                     'status'           => $isComplete ? 'completed' : 'in_progress',
                     'played_at'        => $isComplete ? now() : $match->played_at,
@@ -215,6 +228,7 @@ class TabletController extends Controller
                 if ($isComplete && $winnerId) {
                     $tournament = $match->tournament;
                     $this->promoteWinner($match, $tournament);
+                    $this->checkTournamentCompleted($tournament);
                 }
 
                 DB::commit();
@@ -497,6 +511,56 @@ class TabletController extends Controller
         return response()->json(['message' => 'Sessie beëindigd.']);
     }
 
+    // ── GET /api/tablet/tournament-averages ──────────────────────
+    public function getTournamentAverages(Request $request)
+    {
+        /** @var TabletSession $session */
+        $session    = $request->attributes->get('tabletSession');
+        $block      = $session->block;
+        $tournamentId = $block->tournament_id;
+
+        // Verzamel alle gespeelde wedstrijden van dit tornooi
+        $groupMatches = GroupMatch::whereHas('group', fn($q) => $q->where('tournament_id', $tournamentId))
+            ->whereNotNull('player1_average')
+            ->get();
+
+        $knockoutMatches = KnockoutMatch::where('tournament_id', $tournamentId)
+            ->whereNotNull('player1_average')
+            ->get();
+
+        // Bereken gewogen gemiddelde per participant_id
+        $totals = []; // [ participant_id => ['sum' => x, 'count' => y] ]
+
+        foreach ($groupMatches as $m) {
+            if ($m->player1_average !== null) {
+                $totals[$m->player1_id]['sum']   = ($totals[$m->player1_id]['sum']   ?? 0) + $m->player1_average;
+                $totals[$m->player1_id]['count'] = ($totals[$m->player1_id]['count'] ?? 0) + 1;
+            }
+            if ($m->player2_average !== null) {
+                $totals[$m->player2_id]['sum']   = ($totals[$m->player2_id]['sum']   ?? 0) + $m->player2_average;
+                $totals[$m->player2_id]['count'] = ($totals[$m->player2_id]['count'] ?? 0) + 1;
+            }
+        }
+
+        foreach ($knockoutMatches as $m) {
+            if ($m->player1_average !== null) {
+                $totals[$m->player1_id]['sum']   = ($totals[$m->player1_id]['sum']   ?? 0) + $m->player1_average;
+                $totals[$m->player1_id]['count'] = ($totals[$m->player1_id]['count'] ?? 0) + 1;
+            }
+            if ($m->player2_average !== null) {
+                $totals[$m->player2_id]['sum']   = ($totals[$m->player2_id]['sum']   ?? 0) + $m->player2_average;
+                $totals[$m->player2_id]['count'] = ($totals[$m->player2_id]['count'] ?? 0) + 1;
+            }
+        }
+
+        $averages = [];
+        foreach ($totals as $participantId => $data) {
+            $averages[$participantId] = round($data['sum'] / $data['count'], 2);
+        }
+
+        return response()->json(['averages' => $averages]);
+    }
+
     // ── Helpers ───────────────────────────────────────────────────
     private function getRoundName(int $round, string $bracketType): string
     {
@@ -508,6 +572,136 @@ class TabletController extends Controller
             4 => $prefix . '1/8e finale',
             default => $prefix . "Ronde {$round}",
         };
+    }
+
+    private function checkTournamentCompleted($tournament): void
+    {
+        // Tornooi is klaar als alle knockout matches completed zijn
+        // en er minstens één finale (round 1) gespeeld is
+        $allKnockout = KnockoutMatch::where('tournament_id', $tournament->id)->get();
+        if ($allKnockout->isEmpty()) return;
+
+        $hasFinal = $allKnockout->where('round', 1)->where('bracket_type', 'main')->count() > 0;
+        if (!$hasFinal) return;
+
+        $allCompleted = $allKnockout->every(fn($m) => $m->status === 'completed');
+        if ($allCompleted && $tournament->status !== 'completed') {
+            $tournament->update(['status' => 'completed']);
+        }
+    }
+
+    public function getTournamentResults(Request $request, int $tournamentId)
+    {
+        $tournament = \App\Models\Tournament::with('participants')->findOrFail($tournamentId);
+
+        $groupMatches = GroupMatch::with(['player1', 'player2', 'winner'])
+            ->whereHas('group', fn($q) => $q->where('tournament_id', $tournamentId))
+            ->where('status', 'completed')
+            ->get();
+
+        $knockoutMatches = KnockoutMatch::with(['player1', 'player2', 'winner'])
+            ->where('tournament_id', $tournamentId)
+            ->where('status', 'completed')
+            ->get();
+
+        $allMatches = $groupMatches->concat($knockoutMatches);
+
+        // Winnaar = winnaar van de main finale (round 1)
+        $mainFinal = $knockoutMatches->where('bracket_type', 'main')->where('round', 1)->first();
+        $tournamentWinner = $mainFinal?->winner ? ['id' => $mainFinal->winner->id, 'name' => $mainFinal->winner->name] : null;
+
+        // Stats per deelnemer
+        $stats = [];
+        foreach ($tournament->participants as $p) {
+            $stats[$p->id] = [
+                'id'               => $p->id,
+                'name'             => $p->name,
+                'matches_played'   => 0,
+                'matches_won'      => 0,
+                'legs_won'         => 0,
+                'legs_lost'        => 0,
+                'average'          => null,
+                'avg_sum'          => 0.0,
+                'avg_count'        => 0,
+                'highest_checkout' => 0,
+                'count_180'        => 0,
+                'count_140plus'    => 0,
+            ];
+        }
+
+        foreach ($allMatches as $m) {
+            foreach (
+                [
+                    ['id' => $m->player1_id, 'legs_won' => $m->player1_legs_won, 'legs_lost' => $m->player2_legs_won, 'avg' => $m->player1_average, 'won' => $m->winner_id === $m->player1_id, 'data_key' => 'player1'],
+                    ['id' => $m->player2_id, 'legs_won' => $m->player2_legs_won, 'legs_lost' => $m->player1_legs_won, 'avg' => $m->player2_average, 'won' => $m->winner_id === $m->player2_id, 'data_key' => 'player2'],
+                ] as $side
+            ) {
+                $pid = $side['id'];
+                if (!$pid || !isset($stats[$pid])) continue;
+
+                $stats[$pid]['matches_played']++;
+                if ($side['won']) $stats[$pid]['matches_won']++;
+                $stats[$pid]['legs_won']  += $side['legs_won'];
+                $stats[$pid]['legs_lost'] += $side['legs_lost'];
+
+                if ($side['avg'] !== null) {
+                    $stats[$pid]['avg_sum']   += $side['avg'];
+                    $stats[$pid]['avg_count'] += 1;
+                }
+
+                // match_data stats
+                $matchData = $m->match_data;
+                if ($matchData && isset($matchData['legs_history'])) {
+                    $playerIndex = $side['data_key'] === 'player1' ? 0 : 1;
+                    foreach ($matchData['legs_history'] as $leg) {
+                        // Hoogste checkout
+                        if (!empty($leg)) {
+                            $last = end($leg);
+                            if ($last && $last['player'] === $playerIndex && $last['score'] > $stats[$pid]['highest_checkout']) {
+                                $stats[$pid]['highest_checkout'] = $last['score'];
+                            }
+                        }
+                    }
+                    if (isset($matchData['history'])) {
+                        foreach ($matchData['history'] as $throw) {
+                            if ($throw['player'] === $playerIndex) {
+                                if ($throw['score'] === 180) $stats[$pid]['count_180']++;
+                                if ($throw['score'] >= 140 && $throw['score'] < 180) $stats[$pid]['count_140plus']++;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bereken gemiddelde
+        foreach ($stats as &$s) {
+            $s['average'] = $s['avg_count'] > 0 ? round($s['avg_sum'] / $s['avg_count'], 2) : null;
+            unset($s['avg_sum'], $s['avg_count']);
+        }
+
+        // Sorteren: KO eindpositie bepaalt ranking
+        $knockoutOrder = [];
+        $mainMatches = $knockoutMatches->where('bracket_type', 'main')->sortBy('round');
+        foreach ($mainMatches as $m) {
+            if ($m->winner_id && !in_array($m->winner_id, $knockoutOrder)) {
+                array_unshift($knockoutOrder, $m->winner_id);
+            }
+        }
+
+        $sorted = collect(array_values($stats))->sortByDesc(fn($s) => [
+            in_array($s['id'], $knockoutOrder) ? array_search($s['id'], array_reverse($knockoutOrder)) : -1,
+            $s['matches_won'],
+            $s['legs_won'] - $s['legs_lost'],
+        ])->values();
+
+        return response()->json([
+            'tournament_winner' => $tournamentWinner,
+            'total_matches'     => $allMatches->count(),
+            'count_180'         => $sorted->sum('count_180'),
+            'count_140plus'     => $sorted->sum('count_140plus'),
+            'stats'             => $sorted,
+        ]);
     }
 
     private function promoteWinner(KnockoutMatch $match, $tournament): void
@@ -555,7 +749,11 @@ class TabletController extends Controller
                 'legs'          => $legs,
                 'start_score'   => $startScore,
                 'status'        => 'scheduled',
+                'block_id'      => $match->block_id,
             ]);
+        } elseif (!$nextMatch->block_id && $match->block_id) {
+            // Finale bestond al maar had nog geen blok — koppel aan hetzelfde blok
+            $nextMatch->update(['block_id' => $match->block_id]);
         }
 
         // Even positie → player1, oneven → player2 (zelfde als TournamentController)

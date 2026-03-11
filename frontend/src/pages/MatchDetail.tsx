@@ -205,51 +205,31 @@ export default function MatchDetail() {
                             </div>
 
                             {/* Darts history layout */}
-                            {Array.from({ length: Math.ceil(leg.length / 2) })
-                                .map((_, roundIndex) => roundIndex)
-                                .map((roundIndex) => {
-                                    const p1Entry = leg[roundIndex * 2];
-                                    const p2Entry = leg[roundIndex * 2 + 1];
-
-                                    let p1Score = Number(settings.startScore);
-                                    let p2Score = Number(settings.startScore);
-
-                                    for (let i = 0; i <= roundIndex * 2 + 1; i++) {
-                                        const h = leg[i];
-                                        if (!h) break;
-                                        if (h.player === 0) p1Score -= h.score;
-                                        if (h.player === 1) p2Score -= h.score;
-                                    }
-
-                                    const darts = (roundIndex + 1) * 3;
-
+                            {(() => {
+                                const p1Visits: { score: number; remaining: number }[] = [];
+                                const p2Visits: { score: number; remaining: number }[] = [];
+                                const remaining = [Number(settings.startScore), Number(settings.startScore)];
+                                for (const entry of leg) {
+                                    remaining[entry.player] -= entry.score;
+                                    if (entry.player === 0) p1Visits.push({ score: entry.score, remaining: remaining[0] });
+                                    else p2Visits.push({ score: entry.score, remaining: remaining[1] });
+                                }
+                                const maxRounds = Math.max(p1Visits.length, p2Visits.length);
+                                return Array.from({ length: maxRounds }).map((_, i) => {
+                                    const p1v = p1Visits[i];
+                                    const p2v = p2Visits[i];
+                                    const darts = (i + 1) * 3;
                                     return (
-                                        <div
-                                            key={roundIndex}
-                                            className="grid grid-cols-5 text-sm items-center"
-                                        >
-                                            <span className="text-center text-lg">
-                                                {p1Entry?.score ?? "-"}
-                                            </span>
-
-                                            <span className="text-center font-semibold text-lg">
-                                                {p1Entry ? p1Score : ""}
-                                            </span>
-
-                                            <span className="text-center font-semibold text-lg text-gray-500">
-                                                {darts}
-                                            </span>
-
-                                            <span className="text-center text-lg">
-                                                {p2Entry?.score ?? ""}
-                                            </span>
-
-                                            <span className="text-center font-semibold text-lg">
-                                                {p2Entry ? p2Score : ""}
-                                            </span>
+                                        <div key={i} className="grid grid-cols-5 text-sm items-center">
+                                            <span className="text-center text-lg">{p1v?.score ?? '-'}</span>
+                                            <span className="text-center font-semibold text-lg">{p1v ? p1v.remaining : ''}</span>
+                                            <span className="text-center font-semibold text-lg text-gray-500">{darts}</span>
+                                            <span className="text-center text-lg">{p2v?.score ?? ''}</span>
+                                            <span className="text-center font-semibold text-lg">{p2v ? p2v.remaining : ''}</span>
                                         </div>
                                     );
-                                })}
+                                });
+                            })()}
                         </div>
                     );
                 })}

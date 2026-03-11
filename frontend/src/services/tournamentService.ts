@@ -101,4 +101,14 @@ export const tournamentAPI = {
     const response = await api.post(`/tournaments/${tournamentId}/end-group-stage`);
     return response.data;
   },
+
+  getMatchDetail: async (tournamentId: number, matchId: number) => {
+    const response = await api.get(`/tournaments/${tournamentId}/matches/${matchId}`);
+    return response.data;
+  },
+
+  getTournamentResults: async (tournamentId: number) => {
+    const response = await api.get(`/tournaments/${tournamentId}/results`);
+    return response.data;
+  },
 };

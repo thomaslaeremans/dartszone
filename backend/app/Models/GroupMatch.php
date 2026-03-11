@@ -16,11 +16,15 @@ class GroupMatch extends Model
         'winner_id',
         'player1_legs_won',
         'player2_legs_won',
+        'player1_average',
+        'player2_average',
+        'match_data',
         'played_at',
     ];
 
     protected $casts = [
-        'played_at' => 'datetime',
+        'match_data' => 'array',
+        'played_at'  => 'datetime',
     ];
 
     public function group(): BelongsTo

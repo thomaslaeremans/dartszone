@@ -571,6 +571,59 @@ class TournamentController extends Controller
     // MATCH SCORES
     // ─────────────────────────────────────────────────────────────
 
+    public function getMatchDetail(Request $request, $id, $matchId)
+    {
+        // Probeer group match
+        $match = GroupMatch::with(['player1', 'player2', 'winner', 'group'])
+            ->where('id', $matchId)
+            ->whereHas('group', fn($q) => $q->where('tournament_id', $id))
+            ->first();
+
+        if ($match) {
+            return response()->json([
+                'match_type'       => 'group',
+                'id'               => $match->id,
+                'status'           => $match->status,
+                'player1'          => $match->player1 ? ['id' => $match->player1->id, 'name' => $match->player1->name] : null,
+                'player2'          => $match->player2 ? ['id' => $match->player2->id, 'name' => $match->player2->name] : null,
+                'winner'           => $match->winner  ? ['id' => $match->winner->id,  'name' => $match->winner->name]  : null,
+                'player1_legs_won' => $match->player1_legs_won,
+                'player2_legs_won' => $match->player2_legs_won,
+                'player1_average'  => $match->player1_average,
+                'player2_average'  => $match->player2_average,
+                'match_data'       => $match->match_data,
+                'legs'             => $match->group->legs ?? 1,
+                'start_score'      => $match->group->start_score ?? 501,
+            ]);
+        }
+
+        // Probeer knockout match
+        $match = KnockoutMatch::with(['player1', 'player2', 'winner'])
+            ->where('id', $matchId)
+            ->where('tournament_id', $id)
+            ->first();
+
+        if ($match) {
+            return response()->json([
+                'match_type'       => 'knockout',
+                'id'               => $match->id,
+                'status'           => $match->status,
+                'player1'          => $match->player1 ? ['id' => $match->player1->id, 'name' => $match->player1->name] : null,
+                'player2'          => $match->player2 ? ['id' => $match->player2->id, 'name' => $match->player2->name] : null,
+                'winner'           => $match->winner  ? ['id' => $match->winner->id,  'name' => $match->winner->name]  : null,
+                'player1_legs_won' => $match->player1_legs_won,
+                'player2_legs_won' => $match->player2_legs_won,
+                'player1_average'  => $match->player1_average,
+                'player2_average'  => $match->player2_average,
+                'match_data'       => $match->match_data,
+                'legs'             => $match->legs,
+                'start_score'      => $match->start_score ?? 501,
+            ]);
+        }
+
+        return response()->json(['message' => 'Match niet gevonden'], 404);
+    }
+
     public function updateMatchScore(Request $request, $id, $matchId)
     {
         $tournament = Tournament::findOrFail($id);
