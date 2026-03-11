@@ -31,8 +31,8 @@ export default function TabletConnect() {
   useEffect(() => {
     const codeFromUrl = searchParams.get('code');
     if (codeFromUrl) {
-      setCode(codeFromUrl.toUpperCase());
-      handleConnectWithCode(codeFromUrl.toUpperCase());
+      setCode(codeFromUrl);
+      handleConnectWithCode(codeFromUrl);
     }
   }, [searchParams, handleConnectWithCode]);
 
@@ -65,9 +65,9 @@ export default function TabletConnect() {
         <input
           type="text"
           value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onChange={(e) => setCode(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleConnect()}
-          placeholder="Bijv. A4F2B9C1..."
+          placeholder="Code (hoofdlettergevoelig)"
           className="w-full bg-gray-800 text-white text-xl text-center tracking-widest font-mono rounded-xl px-4 py-4 border border-gray-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/30 mb-4 placeholder-gray-600"
           autoFocus
           autoCapitalize="characters"
