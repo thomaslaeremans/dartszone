@@ -2,9 +2,10 @@ import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Users, Plus, Minus, Save, Settings, Trophy } from "lucide-react";
+import { Users, Plus, Minus, Save, Settings, Trophy, Tablet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { tournamentAPI } from "@/services/tournamentService";
+import { tabletAdminService } from "@/services/tabletService";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -22,8 +23,14 @@ interface Participant {
 
 interface Group {
   id: string;
+  dbId: number | null; // het echte database id
   name: string;
   participants: Participant[];
+}
+
+interface Block {
+  id: number;
+  name: string;
 }
 
 interface TournamentGroupsProps {
@@ -31,6 +38,7 @@ interface TournamentGroupsProps {
     id: number;
     max_players: number;
     has_consolation_knockout?: boolean;
+    tablet_scoring?: boolean;
     participants: Participant[];
     groups?: {
       id: number;
@@ -42,6 +50,7 @@ interface TournamentGroupsProps {
       knockout_final_legs?: number;
       consolation_legs?: number;
       consolation_final_legs?: number;
+      block_id?: number | null;
       group_participants: { participant: Participant }[];
     }[];
   };
@@ -60,10 +69,15 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
   const [groupSettings, setGroupSettings] = useState({ legs: 1, startScore: 501, qualifiersPerGroup: 2 });
   const [knockoutSettings, setKnockoutSettings] = useState({ knockoutLegs: 3, knockoutFinalLegs: 5, consolationLegs: 3, consolationFinalLegs: 3 });
 
+  // Tablet blok state: { "group-1": 3, "group-2": 5, ... }  (groep-id => block-id)
+  const [groupBlockMap, setGroupBlockMap] = useState<Record<string, number | null>>({});
+  const [availableBlocks, setAvailableBlocks] = useState<Block[]>([]);
+
   useEffect(() => {
     if (tournament.groups && tournament.groups.length > 0) {
       const savedGroups: Group[] = tournament.groups.map((g: any) => ({
         id: `group-${g.id}`,
+        dbId: g.id,
         name: g.name,
         participants: g.group_participants.map((gp: any) => gp.participant),
       }));
@@ -76,14 +90,49 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
         setGroupSettings({ legs: g0.legs || 1, startScore: g0.start_score || 501, qualifiersPerGroup: g0.qualifiers_per_group || 2 });
         setKnockoutSettings({ knockoutLegs: g0.knockout_legs || 3, knockoutFinalLegs: g0.knockout_final_legs || 5, consolationLegs: g0.consolation_legs || 3, consolationFinalLegs: g0.consolation_final_legs || 3 });
       }
+
+      // Laad bestaande blok-koppelingen
+      const map: Record<string, number | null> = {};
+      tournament.groups.forEach((g: any) => {
+        map[`group-${g.id}`] = g.block_id ?? null;
+      });
+      setGroupBlockMap(map);
     } else {
       setGroups([
-        { id: "group-1", name: "Groep A", participants: [] },
-        { id: "group-2", name: "Groep B", participants: [] },
+        { id: "group-1", dbId: null, name: "Groep A", participants: [] },
+        { id: "group-2", dbId: null, name: "Groep B", participants: [] },
       ]);
       setUnassigned(tournament.participants || []);
     }
   }, [tournament]);
+
+  // Haal beschikbare GROUP-blokken op als tablet_scoring aan staat
+  useEffect(() => {
+    if (tournament.tablet_scoring) {
+      tabletAdminService.getBlocks(tournament.id)
+        .then(data => setAvailableBlocks(data.blocks))
+        .catch(() => {});
+    }
+  }, [tournament.id, tournament.tablet_scoring]);
+
+  const handleBlockLink = async (groupLocalId: string, blockId: number | null) => {
+    const group = groups.find(g => g.id === groupLocalId);
+    if (!group?.dbId) {
+      toast({ title: "Fout", description: "Sla de groepen eerst op voor je een blok koppelt.", variant: "destructive" });
+      return;
+    }
+
+    setGroupBlockMap(prev => ({ ...prev, [groupLocalId]: blockId }));
+
+    try {
+      await tabletAdminService.linkGroupToBlock(group.dbId, blockId);
+      toast({ title: blockId ? "Blok gekoppeld!" : "Blok ontkoppeld" });
+      onUpdate?.();
+    } catch {
+      setGroupBlockMap(prev => ({ ...prev, [groupLocalId]: groupBlockMap[groupLocalId] }));
+      toast({ title: "Fout", description: "Koppelen mislukt.", variant: "destructive" });
+    }
+  };
 
   const totalParticipants = tournament.participants?.length || 0;
   const spotsPerGroup = groups.length > 0 ? Math.ceil(totalParticipants / groups.length) : 0;
@@ -114,7 +163,7 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
   const handleAddGroup = () => {
     const newNumber = groups.length + 1;
     const letter = String.fromCharCode(64 + newNumber);
-    setGroups((prev) => [...prev, { id: `group-new-${newNumber}`, name: `Groep ${letter}`, participants: [] }]);
+    setGroups((prev) => [...prev, { id: `group-new-${newNumber}`, dbId: null, name: `Groep ${letter}`, participants: [] }]);
   };
 
   const handleRemoveGroup = () => {
@@ -158,6 +207,8 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
 
   const minGroupSize = groups.length > 0 ? Math.min(...groups.map((g) => g.participants.length || spotsPerGroup)) : spotsPerGroup;
   const qualifierOptions = Array.from({ length: Math.max(1, minGroupSize) }, (_, i) => i + 1);
+
+  const isSavedGroup = (groupLocalId: string) => !groupLocalId.startsWith('group-new-');
 
   return (
     <div className="pt-4 space-y-6">
@@ -273,6 +324,9 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {groups.map((group) => {
           const slots = Array.from({ length: spotsPerGroup }, (_, i) => group.participants[i] ?? null);
+          const linkedBlockId = groupBlockMap[group.id] ?? null;
+          const linkedBlock = availableBlocks.find(b => b.id === linkedBlockId);
+          const isSaved = isSavedGroup(group.id);
 
           return (
             <div key={group.id} className="rounded-xl border border-border overflow-hidden">
@@ -362,6 +416,39 @@ export default function TournamentGroups({ tournament, isOwner = false, onUpdate
                   );
                 })}
               </div>
+
+              {/* Tablet blok koppeling — alleen voor opgeslagen groepen als tablet_scoring aan */}
+              {isOwner && tournament.tablet_scoring && isSaved && (
+                <div className="px-3 pb-3 pt-1 border-t border-border/50">
+                  <div className="flex items-center gap-2">
+                    <Tablet className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <Select
+                      value={linkedBlockId ? String(linkedBlockId) : "__none__"}
+                      onValueChange={(val) => handleBlockLink(group.id, val === "__none__" ? null : Number(val))}
+                    >
+                      <SelectTrigger className="h-8 text-xs border-dashed flex-1">
+                        <SelectValue>
+                          {linkedBlock
+                            ? <span className="text-blue-500 font-medium">{linkedBlock.name}</span>
+                            : <span className="text-muted-foreground">Geen tablet gekoppeld</span>
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">— Geen tablet —</SelectItem>
+                        {availableBlocks.map(b => (
+                          <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {availableBlocks.length === 0 && (
+                    <p className="text-xs text-muted-foreground mt-1 pl-5">
+                      Maak eerst een blok aan in het Tablets-tabblad.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

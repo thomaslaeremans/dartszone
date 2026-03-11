@@ -7,8 +7,8 @@ use App\Http\Controllers\Api\DartsMatchController;
 use App\Http\Controllers\Api\TournamentController;
 use App\Http\Controllers\Api\FriendController;
 use App\Http\Controllers\Api\ChallengeController;
-
 use App\Http\Controllers\Api\LobbyController;
+use App\Http\Controllers\Api\TabletController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
@@ -21,6 +21,17 @@ Route::get('/health', function () {
 // Email verification route
 Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
     ->name('verification.verify');
+
+// ── Tablet routes (eigen token-auth via middleware) ───────────────
+Route::post('/tablet/connect', [TabletController::class, 'connect']);
+
+Route::middleware(\App\Http\Middleware\TabletSessionMiddleware::class)->group(function () {
+    Route::get('/tablet/block', [TabletController::class, 'getBlock']);
+    Route::post('/tablet/matches/{id}/start', [TabletController::class, 'startMatch']);
+    Route::post('/tablet/matches/{id}/score', [TabletController::class, 'updateScore']);
+    Route::post('/tablet/heartbeat', [TabletController::class, 'heartbeat']);
+    Route::delete('/tablet/disconnect', [TabletController::class, 'disconnect']);
+});
 
 // Protected routes
 Route::middleware('auth:sanctum')->group(function () {
@@ -48,6 +59,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tournaments/{id}/start-knockout', [TournamentController::class, 'startKnockout']);
     Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']);
     Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']);
+
+    // Tablet blok-beheer (admin)
+    Route::get('/tournaments/{id}/blocks', [TabletController::class, 'getBlocks']);
+    Route::post('/tournaments/{id}/blocks', [TabletController::class, 'createBlock']);
+    Route::get('/tournaments/{id}/knockout-rounds', [TabletController::class, 'getKnockoutRounds']);
+    Route::put('/blocks/{id}', [TabletController::class, 'updateBlock']);
+    Route::post('/blocks/{id}/reset-qr', [TabletController::class, 'resetQr']);
+    Route::post('/blocks/{id}/link-knockout-rounds', [TabletController::class, 'linkKnockoutRounds']);
+    Route::post('/tournament-groups/{id}/link-block', [TabletController::class, 'linkGroupToBlock']);
+    Route::delete('/tablet-sessions/{id}', [TabletController::class, 'forceDisconnect']);
 
     // Participant routes
     Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);

@@ -13,6 +13,12 @@ class Block extends Model
         'tournament_id',
         'name',
         'qr_code',
+        'type',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'is_active' => 'boolean',
     ];
 
     protected static function boot()
@@ -21,7 +27,6 @@ class Block extends Model
 
         static::creating(function ($block) {
             if (empty($block->qr_code)) {
-                // Genereer unieke QR code
                 $block->qr_code = Str::random(16);
             }
         });
@@ -35,5 +40,28 @@ class Block extends Model
     public function groups(): HasMany
     {
         return $this->hasMany(TournamentGroup::class, 'block_id');
+    }
+
+    public function knockoutMatches(): HasMany
+    {
+        return $this->hasMany(KnockoutMatch::class, 'block_id');
+    }
+
+    public function tabletSessions(): HasMany
+    {
+        return $this->hasMany(TabletSession::class, 'block_id');
+    }
+
+    public function activeSession(): ?TabletSession
+    {
+        return $this->tabletSessions()
+            ->where('expires_at', '>', now())
+            ->latest()
+            ->first();
+    }
+
+    public function regenerateQrCode(): void
+    {
+        $this->update(['qr_code' => Str::random(16)]);
     }
 }

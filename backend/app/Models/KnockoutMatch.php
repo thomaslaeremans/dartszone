@@ -9,6 +9,7 @@ class KnockoutMatch extends Model
 {
     protected $fillable = [
         'tournament_id',
+        'block_id',
         'bracket_type',
         'round',
         'position',
@@ -30,6 +31,11 @@ class KnockoutMatch extends Model
     public function tournament(): BelongsTo
     {
         return $this->belongsTo(Tournament::class);
+    }
+
+    public function block(): BelongsTo
+    {
+        return $this->belongsTo(Block::class);
     }
 
     public function player1(): BelongsTo

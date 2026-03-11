@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Settings, Users, GalleryHorizontalEnd, Network } from 'lucide-react';
+import { ArrowLeft, Settings, Users, GalleryHorizontalEnd, Network, Tablet } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import TournamentInfo from './TournamentInfo';
 import TournamentPlayers from './TournamentPlayers';
@@ -13,6 +13,7 @@ import { tournamentAPI } from '@/services/tournamentService';
 import { useToast } from '@/hooks/use-toast';
 import TournamentKnockout from './TournamentKnockout';
 import TournamentConsolationKnockout from './TournamentconsolationKnockout';
+import BlockManager from './BlockManager';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
@@ -85,30 +86,27 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
       { value: 'info',    label: 'Instellingen', icon: <Settings className='w-3 h-3' /> },
       { value: 'players', label: 'Deelnemers',   icon: <Users className='w-3 h-3' /> },
     ] : []),
-    // Groepen tab (alleen bij groepsfase + upcoming)
     ...(tournament.has_group_stage && tournament.status === 'upcoming'
       ? [{ value: 'groups', label: 'Groepsindeling + Format', icon: <GalleryHorizontalEnd className='w-3 h-3' /> }]
       : []),
-    // Groepsfase wedstrijden (lopend)
     ...(tournament.status !== 'upcoming' && tournament.has_group_stage
       ? [{ value: 'matches', label: 'Groepsfase', icon: <GalleryHorizontalEnd className='w-3 h-3' /> }]
       : []),
-    // Knockout tab (altijd zichtbaar als gestart)
     ...(tournament.status !== 'upcoming'
       ? [{ value: 'knockout', label: 'Knockout', icon: <Network className='w-3 h-3' /> }]
       : []),
-    // Troost knockout tab
     ...(tournament.has_consolation_knockout && tournament.status !== 'upcoming'
       ? [{ value: 'consolation', label: 'Troost Knockout', icon: <Network className='w-3 h-3' /> }]
       : []),
+    // Tablet tab: altijd zichtbaar als tablet_scoring aan staat
+    ...(tournament.tablet_scoring
+      ? [{ value: 'tablets', label: 'Tablets', icon: <Tablet className='w-3 h-3' /> }]
+      : []),
   ];
 
-  // ── Start-knop logica ─────────────────────────────────────────
   const showStartButton = tournament.status === 'upcoming';
   const isGroupTournament = tournament.has_group_stage;
-  // Voor groepsfase: toon knop enkel als er groepen zijn
   const canStartGroupStage = isGroupTournament && tournament.groups && tournament.groups.length > 0;
-  // Voor direct knockout: toon altijd als upcoming & geen groepsfase
   const canStartDirectKnockout = !isGroupTournament;
 
   return (
@@ -183,7 +181,7 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
           <TournamentInfo tournament={tournament} isOwner={true} />
         </TabsContent>
         <TabsContent value="players">
-          <TournamentPlayers tournament={tournament} isOwner={true} />
+          <TournamentPlayers tournament={tournament} isOwner={true} onUpdate={onUpdate} />
         </TabsContent>
         <TabsContent value="groups">
           <TournamentGroups tournament={tournament} isOwner={true} onUpdate={onUpdate} />
@@ -206,6 +204,13 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
             )}
           </>
         )}
+
+        {/* Tablet tab */}
+        {tournament.tablet_scoring && (
+          <TabsContent value="tablets">
+            <BlockManager tournament={tournament} onUpdate={onUpdate} />
+          </TabsContent>
+        )}
       </Tabs>
 
       {/* ── Start Knockout Dialog ─────────────────────────────── */}
@@ -219,7 +224,6 @@ export default function TournamentDetailAdmin({ tournament, onUpdate }: Tourname
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            {/* Start score */}
             <div className="space-y-1">
               <Label>Startscore</Label>
               <Select

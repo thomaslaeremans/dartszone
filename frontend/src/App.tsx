@@ -27,6 +27,14 @@ import LobbyDartboard from "@/pages/Online/LobbyDartboard";
 import LobbyEndGame from "@/pages/Online/LobbyEndGame";
 import EmailVerified from "@/pages/EmailVerified";
 
+// Tablet Scoring
+import TabletConnect from "./pages/Tablet/TabletConnect";
+import TabletBlock from "./pages/Tablet/TabletBlock";
+import TabletScoring from "./pages/Tablet/TabletScoring";
+import TabletDartboard from "./pages/Tablet/TabletDartboard";
+import TabletEndGame from "./pages/Tablet/TabletEndGame";
+import TabletProtectedRoute from "./components/Tablet/TabletProtectedRoute";
+
 
 function AppRoutes() {
   const location = useLocation();
@@ -37,6 +45,29 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/email-verified" element={<EmailVerified />} />
+
+      {/* ── Tablet Scoring routes (eigen layout, geen DashboardLayout) ── */}
+      <Route path="/tablet" element={<TabletConnect />} />
+      <Route path="/tablet/block" element={
+        <TabletProtectedRoute>
+          <TabletBlock />
+        </TabletProtectedRoute>
+      } />
+      <Route path="/tablet/match/:id" element={
+        <TabletProtectedRoute>
+          <TabletScoring />
+        </TabletProtectedRoute>
+      } />
+      <Route path="/tablet/dartboard/:id" element={
+        <TabletProtectedRoute>
+          <TabletDartboard />
+        </TabletProtectedRoute>
+      } />
+      <Route path="/tablet/endgame" element={
+        <TabletProtectedRoute>
+          <TabletEndGame />
+        </TabletProtectedRoute>
+      } />
 
       {/* Protected routes with DashboardLayout */}
       <Route

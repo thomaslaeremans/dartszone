@@ -21,9 +21,10 @@ interface TournamentInfoProps {
     participants: Participant[];
   };
   isOwner?: boolean;
+  onUpdate?: () => void;
 }
 
-export default function TournamentPlayers({ tournament, isOwner = false }: TournamentInfoProps) {
+export default function TournamentPlayers({ tournament, isOwner = false, onUpdate }: TournamentInfoProps) {
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -45,6 +46,7 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
       await tournamentAPI.removeParticipant(tournament.id, participantId);
       toast({ title: "Deelnemer verwijderd" });
       setParticipants(prev => prev.filter(p => p.id !== participantId));
+      onUpdate?.();
     } catch (error: any) {
       toast({ title: "Verwijderen mislukt", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
     } finally {
@@ -60,6 +62,7 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
       toast({ title: "Deelnemer toegevoegd", description: `${newName} is toegevoegd aan het toernooi.` });
       setNewName("");
       setOpen(false);
+      onUpdate?.();
     } catch (error: any) {
       toast({ title: "Toevoegen mislukt", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
     }
@@ -126,7 +129,7 @@ export default function TournamentPlayers({ tournament, isOwner = false }: Tourn
                   >
                     {isRemoving === participant.id
                       ? <span className="text-[10px]">...</span>
-                      : <Trash className="h-3.5 w-3.5" />}
+                      : <Trash className="h-3.5 w-3.5 text-red-700" />}
                   </button>
                 )}
               </div>

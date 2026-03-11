@@ -20,6 +20,8 @@ type PortraitProps = {
     setLegsWon: React.Dispatch<React.SetStateAction<number[]>>;
     onThrow?: (score: number, dartsUsed?: number) => void;
     disabled?: boolean;
+    fullscreen?: boolean;
+    onLegFinished?: (legHistory: { player: number; score: number }[]) => void;
 };
 
 export default function PortraitView({
@@ -38,6 +40,8 @@ export default function PortraitView({
     setLegsWon,
     onThrow,
     disabled = false,
+    fullscreen = false,
+    onLegFinished,
 }: PortraitProps) {
     const navigate = useNavigate();
 
@@ -149,6 +153,8 @@ export default function PortraitView({
 
         const newMatchHistory = [...matchHistory, throwEntry];
         setMatchHistory(newMatchHistory);
+
+        onLegFinished?.(updatedHistory);
 
         if (updatedLegs[currentPlayer] >= legsToWin) {
             navigate("/endgame", {
@@ -335,7 +341,7 @@ export default function PortraitView({
 
     return (
         // max-w-full + overflow-x-hidden op de root voorkomt horizontale scroll
-        <div className="flex flex-col w-full max-w-full p-3 gap-3 h-[calc(100dvh-5rem)] relative overflow-x-hidden overflow-y-hidden">
+        <div className={`flex flex-col w-full max-w-full p-3 gap-3 ${fullscreen ? 'h-[100dvh]' : 'h-[calc(100dvh-5rem)]'} relative overflow-x-hidden overflow-y-hidden`}>
 
             {/* CHECKOUT MODAL */}
             {checkoutPending && (
@@ -467,20 +473,38 @@ export default function PortraitView({
                         <Target className="w-8 h-8" />
                         <p className="text-xs uppercase tracking-widest font-semibold">Match History</p>
                     </div>
-                ) : (() => {
-                    const p0Throws = history.map((e, i) => ({ ...e, histIndex: i })).filter(e => e.player === 0);
-                    const p1Throws = history.map((e, i) => ({ ...e, histIndex: i })).filter(e => e.player === 1);
-                    const maxRounds = Math.max(p0Throws.length, p1Throws.length);
-                    const start = Number(settings.startScore);
+                ) : (
+                    (() => {
+                        // Groepeer history per ronde: elke speler gooit één keer per ronde
+                        const rounds: { p0?: { score: number; histIndex: number }; p1?: { score: number; histIndex: number } }[] = [];
+                        let p0Scores = Number(settings.startScore);
+                        let p1Scores = Number(settings.startScore);
+                        const roundScores: { p0: number; p1: number }[] = [];
 
-                    return Array.from({ length: maxRounds })
-                        .map((_, i) => i)
-                        .reverse()
-                        .map((roundIndex) => {
-                            const p0 = p0Throws[roundIndex];
-                            const p1 = p1Throws[roundIndex];
-                            const r0 = p0 ? start - p0Throws.slice(0, roundIndex + 1).reduce((s, t) => s + t.score, 0) : null;
-                            const r1 = p1 ? start - p1Throws.slice(0, roundIndex + 1).reduce((s, t) => s + t.score, 0) : null;
+                        history.forEach((entry, i) => {
+                            // Zoek de ronde voor deze entry: tel hoeveel entries van dezelfde speler er al zijn
+                            const countBefore = history.slice(0, i).filter(h => h.player === entry.player).length;
+                            if (!rounds[countBefore]) rounds[countBefore] = {};
+                            if (entry.player === 0) {
+                                rounds[countBefore].p0 = { score: entry.score, histIndex: i };
+                            } else {
+                                rounds[countBefore].p1 = { score: entry.score, histIndex: i };
+                            }
+                        });
+
+                        // Bereken resterende score per ronde
+                        let running0 = Number(settings.startScore);
+                        let running1 = Number(settings.startScore);
+                        const roundRemainders = rounds.map(round => {
+                            if (round.p0) running0 -= round.p0.score;
+                            if (round.p1) running1 -= round.p1.score;
+                            return { r0: running0, r1: running1 };
+                        });
+
+                        return [...rounds].reverse().map((round, reversedIndex) => {
+                            const roundIndex = rounds.length - 1 - reversedIndex;
+                            const rem = roundRemainders[roundIndex];
+                            const rnd = roundIndex + 1;
 
                             return (
                                 <div key={roundIndex} className="grid grid-cols-5 px-2 py-2 border-b items-center hover:bg-muted/20 transition-colors">
@@ -488,39 +512,40 @@ export default function PortraitView({
                                         <span
                                             className="text-xl font-bold cursor-pointer hover:text-red-500 transition-colors shrink-0"
                                             onClick={() => {
-                                                if (!p0 || isChallengeMode) return;
-                                                setEditing({ index: p0.histIndex });
+                                                if (!round.p0 || isChallengeMode) return;
+                                                setEditing({ index: round.p0.histIndex });
                                                 setInput("");
                                             }}
                                         >
-                                            {p0?.score ?? ""}
+                                            {round.p0?.score ?? "-"}
                                         </span>
-                                        <span className="text-sm font-semibold text-muted-foreground truncate">{r0 ?? ""}</span>
+                                        <span className="text-sm font-semibold text-muted-foreground truncate">{round.p0 ? rem.r0 : ""}</span>
                                     </div>
                                     <span />
                                     <div className="flex justify-center">
                                         <span className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground shrink-0">
-                                            {roundIndex + 1}
+                                            {rnd}
                                         </span>
                                     </div>
                                     <span />
                                     <div className="flex items-center gap-1 justify-end min-w-0">
-                                        <span className="text-sm font-semibold text-muted-foreground truncate">{r1 ?? ""}</span>
+                                        <span className="text-sm font-semibold text-muted-foreground truncate">{round.p1 ? rem.r1 : ""}</span>
                                         <span
                                             className="text-xl font-bold cursor-pointer hover:text-red-500 transition-colors shrink-0"
                                             onClick={() => {
-                                                if (!p1 || isChallengeMode) return;
-                                                setEditing({ index: p1.histIndex });
+                                                if (!round.p1 || isChallengeMode) return;
+                                                setEditing({ index: round.p1.histIndex });
                                                 setInput("");
                                             }}
                                         >
-                                            {p1?.score ?? ""}
+                                            {round.p1?.score ?? ""}
                                         </span>
                                     </div>
                                 </div>
                             );
                         });
-                })()}
+                    })()
+                )}
             </div>
 
             {/* QUICK SCORES + KEYPAD */}

@@ -33,6 +33,7 @@ class Tournament extends Model
         'address_id',
         'user_id',
         'status',
+        'group_stage_ended',
     ];
 
     protected $casts = [
@@ -44,6 +45,7 @@ class Tournament extends Model
         'tablet_scoring'            => 'boolean',
         'money_in_out'              => 'boolean',
         'registration_fee'          => 'decimal:2',
+        'group_stage_ended'         => 'boolean',
     ];
 
     protected function startTime(): Attribute

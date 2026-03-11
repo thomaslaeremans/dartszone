@@ -41,7 +41,7 @@ interface Standing {
 }
 
 interface TournamentMatchesProps {
-  tournament: { id: number; groups?: Group[] };
+  tournament: { id: number; groups?: Group[]; group_stage_ended?: boolean };
   isOwner?: boolean;
   onUpdate?: () => void;
 }
@@ -54,11 +54,12 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
   const [isSaving, setIsSaving] = useState(false);
   const [showEndGroupStageDialog, setShowEndGroupStageDialog] = useState(false);
   const [isEndingGroupStage, setIsEndingGroupStage] = useState(false);
-  const [groupStageEnded, setGroupStageEnded] = useState(false);
 
   const allMatchesCompleted = tournament.groups?.every(g =>
     g.matches?.filter(m => m.player1 && m.player2).every(m => m.status === 'completed')
   ) || false;
+
+  const groupStageEnded = tournament.group_stage_ended ?? false;
 
   const calculateStandings = (group: Group): Standing[] => {
     if (!group.matches || !group.group_participants) return [];
@@ -116,7 +117,6 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
     setIsEndingGroupStage(true);
     try {
       await tournamentAPI.endGroupStage(tournament.id);
-      setGroupStageEnded(true);
       toast({ title: "Groepsfase beëindigd!", description: "Knockout schema wordt nu gegenereerd." });
       setShowEndGroupStageDialog(false);
       onUpdate?.();

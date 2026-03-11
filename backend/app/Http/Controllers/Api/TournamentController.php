@@ -558,6 +558,8 @@ class TournamentController extends Controller
             );
         }
 
+        $tournament->update(['group_stage_ended' => true]);
+
         return response()->json([
             'message'                    => 'Groepsfase beëindigd',
             'main_matches_generated'     => $mainMatches,

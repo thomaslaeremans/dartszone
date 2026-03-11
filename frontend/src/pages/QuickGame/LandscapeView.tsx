@@ -21,6 +21,8 @@ type LandscapeProps = {
     setLegsWon: React.Dispatch<React.SetStateAction<number[]>>;
     onThrow?: (score: number, dartsUsed?: number) => void;
     disabled?: boolean;
+    fullscreen?: boolean;
+    onLegFinished?: (legHistory: { player: number; score: number }[]) => void;
 };
 
 export default function LandscapeView({
@@ -39,6 +41,8 @@ export default function LandscapeView({
     setLegsWon,
     onThrow,
     disabled = false,
+    fullscreen = false,
+    onLegFinished,
 }: LandscapeProps) {
     const navigate = useNavigate();
     const legsToWin = Math.ceil(Number(settings.bestOf) / 2);
@@ -160,6 +164,8 @@ export default function LandscapeView({
 
         const newMatchHistory = [...matchHistory, throwEntry];
         setMatchHistory(newMatchHistory);
+
+        onLegFinished?.(updatedHistory);
 
         if (updatedLegs[currentPlayer] >= legsToWin) {
             navigate("/endgame", {
@@ -341,69 +347,22 @@ export default function LandscapeView({
     }, [currentPlayer]);
 
     const quickPresets = [45, 57, 60, 100, 140, 180];
-    const { open, isMobile } = useSidebar();
 
-    const p0Throws = history
-        .map((entry, histIndex) => ({ ...entry, histIndex }))
-        .filter(e => e.player === 0);
-    const p1Throws = history
-        .map((entry, histIndex) => ({ ...entry, histIndex }))
-        .filter(e => e.player === 1);
-    const maxRounds = Math.max(p0Throws.length, p1Throws.length);
-    const start = Number(settings.startScore);
-
-    const historyRows = Array.from({ length: maxRounds })
-        .map((_, i) => i)
-        .reverse()
-        .map((roundIndex) => {
-            const p0 = p0Throws[roundIndex];
-            const p1 = p1Throws[roundIndex];
-            const r0 = p0 ? start - p0Throws.slice(0, roundIndex + 1).reduce((s, t) => s + t.score, 0) : null;
-            const r1 = p1 ? start - p1Throws.slice(0, roundIndex + 1).reduce((s, t) => s + t.score, 0) : null;
-
-            return (
-                <div key={roundIndex} className="grid grid-cols-5 px-4 py-3 border-b items-center hover:bg-muted/20 transition-colors">
-                    <div className="flex items-center gap-3">
-                        <span
-                            className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
-                            onClick={() => {
-                                if (!p0 || isChallengeMode) return;
-                                setEditing({ index: p0.histIndex });
-                                setEditInput("");
-                            }}
-                        >
-                            {p0?.score ?? ""}
-                        </span>
-                        <span className="text-lg font-semibold text-muted-foreground">{r0 ?? ""}</span>
-                    </div>
-                    <span />
-                    <div className="flex justify-center">
-                        <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground">
-                            {roundIndex + 1}
-                        </span>
-                    </div>
-                    <span />
-                    <div className="flex items-center gap-3 justify-end">
-                        <span className="text-lg font-semibold text-muted-foreground">{r1 ?? ""}</span>
-                        <span
-                            className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
-                            onClick={() => {
-                                if (!p1 || isChallengeMode) return;
-                                setEditing({ index: p1.histIndex });
-                                setEditInput("");
-                            }}
-                        >
-                            {p1?.score ?? ""}
-                        </span>
-                    </div>
-                </div>
-            );
-        });
+    // useSidebar is alleen beschikbaar binnen DashboardLayout — veilig opvangen voor tablet
+    let open = false;
+    let isMobile = false;
+    try {
+        const sidebar = useSidebar();
+        open = sidebar.open;
+        isMobile = sidebar.isMobile;
+    } catch {
+        // Tablet context: geen sidebar, gebruik volledige breedte
+    }
 
     return (
         <div
-            className="flex flex-row ml-1 h-[calc(100vh-6rem)] overflow-hidden"
-            style={{ width: isMobile ? '100vw' : open ? 'calc(100vw - 17rem)' : 'calc(100vw - 5rem)' }}
+            className={`flex flex-row ml-1 overflow-hidden ${fullscreen ? 'h-[100vh] w-[100vw]' : 'h-[calc(100vh-6rem)]'}`}
+            style={fullscreen ? undefined : { width: isMobile ? '100vw' : open ? 'calc(100vw - 17rem)' : 'calc(100vw - 5rem)' }}
         >
             {/* CHECKOUT MODAL */}
             {checkoutPending && (
@@ -445,7 +404,7 @@ export default function LandscapeView({
                         <div className="bg-background border p-6 rounded-xl shadow-xl w-80 text-center">
                             <h2 className="text-xl font-bold mb-4">Score aanpassen</h2>
                             <p className="text-muted-foreground mb-2">
-                                Huidige waarde: <b>{history[editing.index]?.score ?? ""}</b>
+                                Huidige waarde: <b>{history[editing.index]?.score ?? "-"}</b>
                             </p>
                             <p className="text-4xl font-bold mb-4 bg-muted py-4 rounded-xl">
                                 {editInput || "0"}
@@ -527,7 +486,73 @@ export default function LandscapeView({
                                 <Target className="w-12 h-12" />
                                 <p className="text-xs uppercase tracking-widest font-semibold">Match History</p>
                             </div>
-                        ) : historyRows}
+                        ) : (
+                            (() => {
+                                const rounds: { p0?: { score: number; histIndex: number }; p1?: { score: number; histIndex: number } }[] = [];
+
+                                history.forEach((entry, i) => {
+                                    const countBefore = history.slice(0, i).filter(h => h.player === entry.player).length;
+                                    if (!rounds[countBefore]) rounds[countBefore] = {};
+                                    if (entry.player === 0) {
+                                        rounds[countBefore].p0 = { score: entry.score, histIndex: i };
+                                    } else {
+                                        rounds[countBefore].p1 = { score: entry.score, histIndex: i };
+                                    }
+                                });
+
+                                let running0 = Number(settings.startScore);
+                                let running1 = Number(settings.startScore);
+                                const roundRemainders = rounds.map(round => {
+                                    if (round.p0) running0 -= round.p0.score;
+                                    if (round.p1) running1 -= round.p1.score;
+                                    return { r0: running0, r1: running1 };
+                                });
+
+                                return [...rounds].reverse().map((round, reversedIndex) => {
+                                    const roundIndex = rounds.length - 1 - reversedIndex;
+                                    const rem = roundRemainders[roundIndex];
+                                    const rnd = roundIndex + 1;
+
+                                    return (
+                                        <div key={roundIndex} className="grid grid-cols-5 px-4 py-3 border-b items-center hover:bg-muted/20 transition-colors">
+                                            <div className="flex items-center gap-3">
+                                                <span
+                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                                                    onClick={() => {
+                                                        if (!round.p0 || isChallengeMode) return;
+                                                        setEditing({ index: round.p0.histIndex });
+                                                        setEditInput("");
+                                                    }}
+                                                >
+                                                    {round.p0?.score ?? "-"}
+                                                </span>
+                                                <span className="text-lg font-semibold text-muted-foreground">{round.p0 ? rem.r0 : ""}</span>
+                                            </div>
+                                            <span />
+                                            <div className="flex justify-center">
+                                                <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground">
+                                                    {rnd}
+                                                </span>
+                                            </div>
+                                            <span />
+                                            <div className="flex items-center gap-3 justify-end">
+                                                <span className="text-lg font-semibold text-muted-foreground">{round.p1 ? rem.r1 : ""}</span>
+                                                <span
+                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                                                    onClick={() => {
+                                                        if (!round.p1 || isChallengeMode) return;
+                                                        setEditing({ index: round.p1.histIndex });
+                                                        setEditInput("");
+                                                    }}
+                                                >
+                                                    {round.p1?.score ?? ""}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    );
+                                });
+                            })()
+                        )}
                     </div>
 
                     {/* Quick presets — onder history */}
