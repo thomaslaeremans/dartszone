@@ -12,6 +12,7 @@ use App\Models\TournamentGroup;
 use App\Models\TournamentGroupParticipant;
 use App\Models\GroupMatch;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use App\Models\KnockoutMatch;
 
 class TournamentController extends Controller
@@ -1115,5 +1116,20 @@ class TournamentController extends Controller
         }
 
         return $matchesCreated;
+    }
+
+    public function assignMatchBlock(Request $request, $id, $matchId)
+    {
+        $tournament = Tournament::findOrFail($id);
+
+        if ($tournament->user_id !== Auth::id()) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+
+        $match = KnockoutMatch::where('tournament_id', $id)->findOrFail($matchId);
+        $match->update(['block_id' => $request->input('block_id')]);
+
+        return response()->json(['success' => true, 'block_id' => $match->block_id]);
     }
 }

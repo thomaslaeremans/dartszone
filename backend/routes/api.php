@@ -73,6 +73,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/blocks/{id}/link-knockout-rounds', [TabletController::class, 'linkKnockoutRounds']);
     Route::post('/tournament-groups/{id}/link-block', [TabletController::class, 'linkGroupToBlock']);
     Route::delete('/tablet-sessions/{id}', [TabletController::class, 'forceDisconnect']);
+    Route::patch('/tournaments/{id}/matches/{matchId}/block', [TournamentController::class, 'assignMatchBlock']);
 
     // Participant routes
     Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);

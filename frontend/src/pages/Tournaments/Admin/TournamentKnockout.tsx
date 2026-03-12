@@ -1,11 +1,12 @@
-import { useState, useRef } from "react";
-import { Trophy, Settings, Edit } from "lucide-react";
+import { useState, useRef, useEffect } from "react";
+import { Trophy, Settings, Edit, Tablet, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { tournamentAPI } from "@/services/tournamentService";
+import { tabletAdminService } from "@/services/tabletService";
 
 interface KnockoutMatch {
   id: number;
@@ -22,10 +23,17 @@ interface KnockoutMatch {
   player2_average?: number | null;
   legs: number;
   start_score: number;
+  block_id?: number | null;
+}
+
+interface Block {
+  id: number;
+  name: string;
+  has_active_session: boolean;
 }
 
 interface TournamentKnockoutProps {
-  tournament: { id: number; knockout_matches?: KnockoutMatch[] };
+  tournament: { id: number; knockout_matches?: KnockoutMatch[]; tablet_scoring?: boolean };
   bracketType: 'main' | 'consolation';
   isOwner?: boolean;
   onUpdate?: () => void;
@@ -36,7 +44,8 @@ const CARD_HEIGHT = ROW_HEIGHT * 2 + 1;
 const SLOT_GAP = 24;
 const COL_WIDTH = 240;
 const COL_GAP = 56;
-const HEADER_HEIGHT = 40;
+const HEADER_HEIGHT = 58;
+const BLOCK_BADGE_HEIGHT = 28; // ruimte boven de kaart voor het blok-badge
 
 function PlayerAvatar({ name }: { name: string }) {
   const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
@@ -59,6 +68,27 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
   const [roundLegs, setRoundLegs] = useState(3);
   const [customLegs, setCustomLegs] = useState("");
   const [isSavingRound, setIsSavingRound] = useState(false);
+
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  const [blockDropdownMatchId, setBlockDropdownMatchId] = useState<number | null>(null);
+  const [localBlockIds, setLocalBlockIds] = useState<Record<number, number | null>>({});
+
+  const showTabletAssign = isOwner && tournament.tablet_scoring;
+
+  useEffect(() => {
+    if (!showTabletAssign) return;
+    tabletAdminService.getBlocks(tournament.id)
+      .then(data => setBlocks(data.blocks))
+      .catch(() => {});
+  }, [tournament.id, showTabletAssign]);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    if (!blockDropdownMatchId) return;
+    const close = () => setBlockDropdownMatchId(null);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [blockDropdownMatchId]);
 
   const matches = tournament.knockout_matches?.filter(m => m.bracket_type === bracketType) || [];
 
@@ -130,6 +160,21 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     } finally { setIsSavingRound(false); }
   };
 
+  const handleAssignBlock = async (match: KnockoutMatch, blockId: number | null) => {
+    // Optimistic update
+    setLocalBlockIds(prev => ({ ...prev, [match.id]: blockId }));
+    setBlockDropdownMatchId(null);
+    try {
+      await tournamentAPI.assignMatchBlock(tournament.id, match.id, blockId);
+      toast({ title: blockId ? "Blok toegewezen!" : "Blok verwijderd" });
+      onUpdate?.();
+    } catch (error: any) {
+      // Rollback
+      setLocalBlockIds(prev => ({ ...prev, [match.id]: match.block_id ?? null }));
+      toast({ title: "Fout", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
+    }
+  };
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
   const startX = useRef(0);
@@ -183,11 +228,13 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
 
   const getSlotCenterY = (round: number, position: number) => {
     const slotsInRound = getSlotsForRound(round);
-    const slotHeight = (totalSlots / slotsInRound) * (CARD_HEIGHT + SLOT_GAP);
+    const badgeOffset = showTabletAssign ? BLOCK_BADGE_HEIGHT : 0;
+    const slotHeight = (totalSlots / slotsInRound) * (CARD_HEIGHT + SLOT_GAP + badgeOffset);
     return position * slotHeight + slotHeight / 2;
   };
 
-  const totalHeight = totalSlots * (CARD_HEIGHT + SLOT_GAP) - SLOT_GAP;
+  const totalHeight = totalSlots * (CARD_HEIGHT + SLOT_GAP + (showTabletAssign ? BLOCK_BADGE_HEIGHT : 0)) - SLOT_GAP;
+  const canvasHeight = totalHeight;
 
   const renderPlayerRow = (
     name: string | undefined,
@@ -252,15 +299,122 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     const isCompleted = match.status === 'completed';
     const canScore = isOwner && match.player1 && match.player2;
 
+    // Use local optimistic state if present, otherwise fall back to match data
+    const effectiveBlockId = match.id in localBlockIds ? localBlockIds[match.id] : (match.block_id ?? null);
+    const assignedBlock = blocks.find(b => b.id === effectiveBlockId);
+    const isDropdownOpen = blockDropdownMatchId === match.id;
+
+    const badgeOffset = showTabletAssign ? BLOCK_BADGE_HEIGHT : 0;
+    const isInProgress = match.status === 'in_progress';
+    const blockDisabled = isInProgress;
+
     return (
       <div
         key={match.id}
         className="absolute"
-        style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
+        style={{ top, left: 0, width: COL_WIDTH }}
       >
+        {/* Rij boven de kaart: blok badge links, status rechts */}
+        {showTabletAssign && (
+          <div
+            className="flex items-center justify-between"
+            style={{ marginBottom: 5, height: 22 }}
+            onMouseDown={e => e.stopPropagation()}
+          >
+            {/* Blok badge links */}
+            <div className="relative">
+              <button
+                onClick={() => !blockDisabled && setBlockDropdownMatchId(isDropdownOpen ? null : match.id)}
+                disabled={blockDisabled}
+                className={`flex items-center gap-1.5 h-[22px] px-2 rounded-lg text-[11px] font-medium transition-colors border max-w-full ${
+                  blockDisabled
+                    ? 'opacity-40 cursor-not-allowed bg-transparent border-dashed border-muted-foreground/30 text-muted-foreground'
+                    : assignedBlock
+                    ? 'bg-background border-border text-foreground hover:border-red-500'
+                    : 'bg-transparent border-dashed border-muted-foreground/30 text-muted-foreground hover:border-muted-foreground/60'
+                }`}
+              >
+                <Tablet className="w-2.5 h-2.5 shrink-0" />
+                <span className="truncate" style={{ maxWidth: COL_WIDTH - 80 }}>
+                  {assignedBlock ? assignedBlock.name : 'Geen blok'}
+                </span>
+                {!blockDisabled && <ChevronDown className="w-2.5 h-2.5 shrink-0 opacity-60 ml-auto" />}
+              </button>
+
+              {isDropdownOpen && !blockDisabled && (
+                <div
+                  className="absolute top-[26px] left-0 z-50 bg-background border border-border rounded-xl shadow-xl py-1 overflow-hidden"
+                  style={{ minWidth: 160 }}
+                  onMouseDown={e => e.stopPropagation()}
+                >
+                  <button
+                    onClick={() => handleAssignBlock(match, null)}
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs text-left transition-colors hover:bg-muted ${
+                      !effectiveBlockId ? 'text-foreground font-semibold' : 'text-muted-foreground'
+                    }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-muted-foreground/20 shrink-0" />
+                    Geen blok
+                  </button>
+                  {blocks.length > 0 && <div className="h-px bg-border mx-2 my-1" />}
+                  {blocks.map(block => (
+                    <button
+                      key={block.id}
+                      onClick={() => handleAssignBlock(match, block.id)}
+                      className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs text-left transition-colors hover:bg-muted ${
+                        effectiveBlockId === block.id ? 'text-foreground font-semibold' : 'text-foreground/80'
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${
+                        block.has_active_session ? 'bg-green-500' : 'bg-muted-foreground/25'
+                      }`} />
+                      {block.name}
+                      {effectiveBlockId === block.id && (
+                        <span className="ml-auto text-red-500">✓</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Status badge rechts */}
+            {isInProgress && (
+              <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wide">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                Bezig
+              </span>
+            )}
+            {isCompleted && (
+              <span className="text-[10px] font-semibold text-green-600 dark:text-green-400 uppercase tracking-wide">
+                Klaar
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Status badge rechts als tablet assign UIT staat */}
+        {!showTabletAssign && (isInProgress || isCompleted) && (
+          <div className="absolute" style={{ top: -20, right: 0 }}>
+            {isInProgress && (
+              <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wide">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                Bezig
+              </span>
+            )}
+            {isCompleted && (
+              <span className="text-[10px] font-semibold text-green-600 dark:text-green-400 uppercase tracking-wide">
+                Klaar
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Match card */}
         <div
-          className="w-full h-full rounded-2xl overflow-hidden bg-border dark:bg-zinc-700"
+          className="w-full rounded-2xl overflow-hidden bg-border dark:bg-zinc-700"
           style={{
+            height: CARD_HEIGHT,
             boxShadow: '0 1px 6px rgba(0,0,0,0.08)',
             display: 'flex',
             flexDirection: 'column',
@@ -271,12 +425,12 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
           {renderPlayerRow(match.player2?.name, match.player2_legs_won, match.player2_average, p2Won, isCompleted && !p2Won, isCompleted, false)}
         </div>
 
-        {/* Score knop — zweeft over de kaart op de middenlijn */}
+        {/* Score knop */}
         {canScore && (
           <button
             onClick={() => handleOpenScoreDialog(match)}
             className="absolute flex items-center justify-center gap-1 text-[11px] font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors rounded-full shadow-md z-10"
-            style={{ width: 54, height: 22, top: CARD_HEIGHT / 2 - 11, right: -6 }}
+            style={{ width: 54, height: 22, top: badgeOffset + CARD_HEIGHT / 2 - 11, right: -6 }}
             title="Score ingeven"
           >
             <Edit className="h-2.5 w-2.5" /> Score
@@ -383,8 +537,12 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
         onMouseLeave={onMouseUp}
       >
         <div
-          className="relative pb-8 pt-2 px-4"
-          style={{ width: allRounds.length * (COL_WIDTH + COL_GAP) - COL_GAP + 32, minWidth: 'max-content' }}
+          className="relative pt-2 px-4"
+          style={{
+            width: allRounds.length * (COL_WIDTH + COL_GAP) - COL_GAP + 32,
+            minWidth: 'max-content',
+            paddingBottom: showTabletAssign ? 48 : 32,
+          }}
         >
           {allRounds.map((round, colIndex) => {
             const roundMatches = matchesByRound[round] ?? [];
@@ -398,33 +556,49 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
               <div key={round} style={{ position: 'absolute', left: left + 16, top: 0, width: COL_WIDTH }}>
 
                 {/* Round header */}
-                <div className="flex items-center justify-between mb-3" style={{ height: HEADER_HEIGHT }}>
-                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                    {getRoundName(round)}
-                  </span>
-                  <div className="flex items-center gap-1.5">
+                <div className="mb-3" style={{ minHeight: HEADER_HEIGHT }}>
+                  {/* Rij 1: naam · BO · status */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground truncate">
+                      {getRoundName(round)}
+                    </span>
                     {roundMatches.length > 0 && (
-                      <span className="text-xs text-muted-foreground">
-                        BO{legs} · {startScore}
+                      <span className="text-xs text-muted-foreground shrink-0">
+                        BO{legs} · {startScore} ·{' '}
+                        <span className={`font-medium ${
+                          roundMatches.every(m => m.status === 'completed')
+                            ? 'text-green-600 dark:text-green-400'
+                            : roundMatches.some(m => m.status === 'in_progress' || m.status === 'completed')
+                            ? 'text-amber-500 dark:text-amber-400'
+                            : ''
+                        }`}>
+                          {roundMatches.every(m => m.status === 'completed')
+                            ? 'Klaar'
+                            : roundMatches.some(m => m.status === 'in_progress' || m.status === 'completed')
+                            ? 'Bezig'
+                            : 'Aankomend'}
+                        </span>
                       </span>
                     )}
-                    {isOwner && (
-                      <button
-                        onClick={() => handleOpenRoundDialog(round, legs)}
-                        className="flex items-center gap-1 px-2 h-6 rounded-lg text-xs font-medium bg-muted hover:bg-red-600 hover:text-white text-muted-foreground transition-colors border border-border"
-                        title="Ronde instellingen aanpassen"
-                      >
-                        <Settings className="w-3 h-3" /> Instellingen
-                      </button>
-                    )}
                   </div>
+                  {/* Rij 2: instellingen knop */}
+                  {isOwner && (
+                    <button
+                      onClick={() => handleOpenRoundDialog(round, legs)}
+                      className="mt-1.5 flex items-center gap-1 px-2 h-6 rounded-lg text-xs font-medium bg-muted hover:bg-red-600 hover:text-white text-muted-foreground transition-colors border border-border"
+                      title="Ronde instellingen aanpassen"
+                    >
+                      <Settings className="w-3 h-3" /> Instellingen
+                    </button>
+                  )}
                 </div>
 
                 {/* Cards */}
-                <div className="relative" style={{ height: totalHeight }}>
+                <div className="relative" style={{ height: canvasHeight }}>
                   {Array.from({ length: slotsInRound }).map((_, position) => {
                     const centerY = getSlotCenterY(round, position);
-                    const top = centerY - CARD_HEIGHT / 2;
+                    const badgeOffset = showTabletAssign ? BLOCK_BADGE_HEIGHT : 0;
+                    const top = centerY - CARD_HEIGHT / 2 - badgeOffset / 2;
 
                     if (round === maxRound) {
                       const match = firstRoundMatches.find(m => m.position === position);
@@ -445,7 +619,7 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
             );
           })}
 
-          <div style={{ height: totalHeight + HEADER_HEIGHT + 16, width: allRounds.length * (COL_WIDTH + COL_GAP) }} />
+          <div style={{ height: canvasHeight + HEADER_HEIGHT + 16, width: allRounds.length * (COL_WIDTH + COL_GAP) }} />
         </div>
       </div>
 

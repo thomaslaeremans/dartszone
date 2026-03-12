@@ -70,7 +70,6 @@ export const tournamentAPI = {
     return response.data;
   },
 
-  /** Start een direct knockout (geen groepsfase) */
   startKnockout: async (tournamentId: number, settings: {
     knockout_legs: number;
     knockout_final_legs: number;
@@ -121,6 +120,13 @@ export const tournamentAPI = {
     const response = await api.put(`/tournaments/${tournamentId}/knockout-round/${round}`, {
       legs,
       bracket_type: bracketType,
+    });
+    return response.data;
+  },
+
+  assignMatchBlock: async (tournamentId: number, matchId: number, blockId: number | null) => {
+    const response = await api.patch(`/tournaments/${tournamentId}/matches/${matchId}/block`, {
+      block_id: blockId,
     });
     return response.data;
   },
