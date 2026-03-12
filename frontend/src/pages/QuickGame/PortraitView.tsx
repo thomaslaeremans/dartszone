@@ -169,6 +169,35 @@ export default function PortraitView({
         setCurrentPlayer(nextStarter);
     }
 
+    function handleSubmitWithValue(score: number) {
+        const newScore = scores[currentPlayer] - score;
+        if (newScore < 0 || newScore === 1) {
+            setInput("");
+            if (!isChallengeMode) setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+            else onThrow!(score);
+            return;
+        }
+        if (newScore === 0) {
+            setInput("");
+            setCheckoutPending({ score, isQuickScore: false });
+            return;
+        }
+        if (isChallengeMode) {
+            onThrow!(score);
+            setInput("");
+            return;
+        }
+        const throwEntry = { player: currentPlayer, score };
+        const updatedHistory = [...history, throwEntry];
+        setHistory(updatedHistory);
+        setMatchHistory(prev => [...prev, throwEntry]);
+        const updatedScores = [...scores];
+        updatedScores[currentPlayer] = newScore;
+        setScores(updatedScores);
+        setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+        setInput("");
+    }
+
     function handleSubmit() {
         if (editing !== null) {
             if (input === "") return;
@@ -368,13 +397,31 @@ export default function PortraitView({
             {/* INPUT OVERLAY */}
             {input && !editing && !checkoutPending && (
                 <div
-                    className="absolute left-0 right-0 flex items-center justify-center z-40 pointer-events-none"
+                    className="absolute left-0 right-0 flex items-center justify-center z-40"
                     style={{ top: 0, bottom: Math.max(0, bottomHeight + 30) }}
                 >
-                    <div className={`bg-black/80 backdrop-blur-sm rounded-2xl px-10 py-6 shadow-2xl border ${inputError ? 'border-red-500' : 'border-white/10'}`}>
+                    <div
+                        className={`bg-black/80 backdrop-blur-sm rounded-2xl px-10 py-6 shadow-2xl border cursor-pointer select-none transition-all active:scale-95 ${inputError ? 'border-red-500' : 'border-white/10'}`}
+                        onClick={() => {
+                            const remaining = Number(input);
+                            if (isNaN(remaining) || remaining < 0 || remaining >= scores[currentPlayer]) return;
+                            const thrown = scores[currentPlayer] - remaining;
+                            if (thrown <= 0 || thrown > 180 || IMPOSSIBLE_SCORES.includes(thrown)) return;
+                            setInput(String(thrown));
+                            setTimeout(() => handleSubmitWithValue(thrown), 0);
+                        }}
+                    >
                         <div className={`text-7xl font-black font-mono tracking-widest ${inputError ? "text-red-400" : "text-white"}`}>
                             {input}
                         </div>
+                        {(() => {
+                            const remaining = Number(input);
+                            const thrown = scores[currentPlayer] - remaining;
+                            if (!isNaN(remaining) && remaining >= 0 && remaining < scores[currentPlayer] && thrown > 0 && thrown <= 180 && !IMPOSSIBLE_SCORES.includes(thrown)) {
+                                return <div className="text-center text-xs text-white/40 mt-1">= {thrown} gegooid</div>;
+                            }
+                            return null;
+                        })()}
                     </div>
                 </div>
             )}
@@ -542,11 +589,11 @@ export default function PortraitView({
                     </div>
                 )}
 
-                <div className="flex gap-1 border-b pb-2 overflow-hidden">
+                <div className="flex gap-1 border-b pb-2">
                     {canCheckout(scores[currentPlayer]) && (
                         <button
                             onClick={handleBust}
-                            className="bg-yellow-100 dark:bg-yellow-950 border border-yellow-600 text-yellow-600 py-2 px-2 rounded-lg font-bold text-xs transition-all active:scale-95 shrink-0"
+                            className="flex-1 bg-yellow-100 dark:bg-yellow-950 border border-yellow-600 text-yellow-600 py-2 rounded-lg font-bold text-xs transition-all active:scale-95"
                         >
                             Bust
                         </button>
@@ -557,7 +604,7 @@ export default function PortraitView({
                             <button
                                 key={score}
                                 onClick={() => handleQuickScore(score)}
-                                className="bg-red-700 hover:bg-red-900 text-white py-2 px-1 rounded-lg font-bold w-full text-xs transition-all active:scale-95 min-w-0"
+                                className="flex-1 bg-red-700 hover:bg-red-900 text-white py-2 rounded-lg font-bold text-xs transition-all active:scale-95"
                             >
                                 {score}
                             </button>
@@ -570,7 +617,7 @@ export default function PortraitView({
                                     setInput("");
                                 }, 300);
                             }}
-                            className="bg-green-100 border dark:bg-green-950 dark:text-green-400 border-green-700 text-green-700 py-2 px-2 rounded-lg font-medium text-xs whitespace-nowrap transition-all active:scale-95 shrink-0"
+                            className="flex-1 bg-green-100 border dark:bg-green-950 dark:text-green-400 border-green-700 text-green-700 py-2 rounded-lg font-medium text-xs transition-all active:scale-95"
                         >
                             Shot {scores[currentPlayer]}
                         </button>
@@ -582,20 +629,20 @@ export default function PortraitView({
                         <button
                             key={n}
                             onClick={() => handleNumber(n)}
-                            className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-black transition-all active:scale-95"
+                            className="bg-muted hover:bg-muted/70 text-foreground py-4 rounded-xl text-xl font-black transition-all active:scale-95"
                         >
                             {n}
                         </button>
                     ))}
                     <button
                         onClick={handleDelete}
-                        className="bg-red-600 hover:bg-red-700 text-white py-3 rounded-xl flex items-center justify-center transition-all active:scale-95"
+                        className="bg-red-600 hover:bg-red-700 text-white py-4 rounded-xl flex items-center justify-center transition-all active:scale-95"
                     >
                         <Delete className="w-5 h-5" />
                     </button>
                     <button
                         onClick={() => handleNumber("0")}
-                        className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-black transition-all active:scale-95"
+                        className="bg-muted hover:bg-muted/70 text-foreground py-4 rounded-xl text-xl font-black transition-all active:scale-95"
                     >
                         0
                     </button>

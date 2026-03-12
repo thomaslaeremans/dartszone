@@ -180,6 +180,35 @@ export default function LandscapeView({
         setCurrentPlayer(nextStarter);
     }
 
+    function handleSubmitWithValue(score: number) {
+        const newScore = scores[currentPlayer] - score;
+        if (newScore < 0 || newScore === 1) {
+            setInput("");
+            if (!isChallengeMode) setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+            else onThrow!(score);
+            return;
+        }
+        if (newScore === 0) {
+            setInput("");
+            setCheckoutPending({ score, isQuickScore: false });
+            return;
+        }
+        if (isChallengeMode) {
+            onThrow!(score);
+            setInput("");
+            return;
+        }
+        const throwEntry = { player: currentPlayer, score };
+        const updatedHistory = [...history, throwEntry];
+        setHistory(updatedHistory);
+        setMatchHistory(prev => [...prev, throwEntry]);
+        const updatedScores = [...scores];
+        updatedScores[currentPlayer] = newScore;
+        setScores(updatedScores);
+        setCurrentPlayer((currentPlayer + 1) % settings.players.length);
+        setInput("");
+    }
+
     function handleSubmit() {
         if (editing !== null) {
             if (editInput === "") return;
@@ -380,13 +409,25 @@ export default function LandscapeView({
              {/* INPUT OVERLAY */}
             {input && !editing && !checkoutPending && (
                 <div
-                    className="absolute left-0 right-0 flex items-center justify-center z-40 pointer-events-none"
+                    className="absolute left-0 right-0 flex items-center justify-center z-40"
                     style={{ top: 0, bottom: Math.max(0, bottomHeight + 30) }}
                 >
-                    <div className={`bg-black/80 backdrop-blur-sm rounded-2xl px-10 py-6 shadow-2xl border ${inputError ? 'border-red-500' : 'border-white/10'}`}>
+                    <div
+                        className={`bg-black/80 backdrop-blur-sm rounded-2xl px-10 py-6 shadow-2xl border cursor-pointer select-none transition-all active:scale-95 ${inputError ? 'border-red-500' : 'border-white/10'}`}
+                        onClick={() => {
+                            const remaining = Number(input);
+                            if (isNaN(remaining) || remaining < 0 || remaining >= scores[currentPlayer]) return;
+                            const thrown = scores[currentPlayer] - remaining;
+                            if (thrown <= 0 || thrown > 180 || IMPOSSIBLE_SCORES.includes(thrown)) return;
+                            // Zet input op de geworpen score en submit meteen
+                            setInput(String(thrown));
+                            setTimeout(() => handleSubmitWithValue(thrown), 0);
+                        }}
+                    >
                         <div className={`text-7xl font-black font-mono tracking-widest ${inputError ? "text-red-400" : "text-white"}`}>
                             {input}
                         </div>
+                        
                     </div>
                 </div>
             )}
