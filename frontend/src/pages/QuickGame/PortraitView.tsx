@@ -426,11 +426,10 @@ export default function PortraitView({
                     return (
                         <div
                             key={index}
-                            className={`relative rounded-2xl p-3 flex flex-col gap-1 min-w-0 flex-1 transition-all overflow-hidden ${
-                                isActive
+                            className={`relative rounded-2xl p-3 flex flex-col gap-1 min-w-0 flex-1 transition-all overflow-hidden ${isActive
                                     ? "bg-red-600 text-white shadow-lg shadow-red-600/30"
                                     : "bg-muted/50 text-foreground"
-                            }`}
+                                }`}
                         >
                             {isActive && (
                                 <div className="absolute top-3 right-3">
@@ -439,21 +438,23 @@ export default function PortraitView({
                             )}
                             <div className="flex items-center gap-2 min-w-0 pr-6">
                                 <div className="min-w-0 overflow-hidden">
-                                    <p className={`font-bold text-sm truncate ${isActive ? 'text-white' : 'text-foreground'}`}>{player}</p>
-                                    <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
-                                        Legs: {legsWon[index]}
-                                    </span>
+                                    <p className={`font-bold text-2xl truncate ${isActive ? 'text-white' : 'text-foreground'}`}>{player}</p>
                                 </div>
                             </div>
 
                             {/* score kan niet breder worden dan de kaart */}
-                            <p className={`text-5xl font-black tracking-tight leading-none mt-1 truncate ${isActive ? 'text-white' : 'text-foreground'}`}>
-                                {scores[index]}
-                            </p>
+                            <div className="flex items-center justify-between">
+                                <p className={`text-6xl font-black w-fit tracking-tight leading-none mt-1 truncate ${isActive ? 'text-white' : 'text-foreground'}`}>
+                                    {scores[index]}
+                                </p>
+                                <span className={`text-2xl px-4 w-fit py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
+                                    {legsWon[index]}
+                                </span>
+                            </div>
 
                             <div className={`flex items-center gap-1 text-xs min-w-0 ${isActive ? 'text-white/70' : 'text-muted-foreground'}`}>
                                 <Target className="w-3 h-3 shrink-0" />
-                                <span className="truncate">Avg: {getLegAverage(index)}</span>
+                                <span className="truncate text-xl">Gem: {getLegAverage(index)}</span>
                             </div>
 
                             {isActive && (
@@ -520,9 +521,9 @@ export default function PortraitView({
 
                             return (
                                 <div key={roundIndex} className="grid grid-cols-5 px-2 py-2 border-b items-center hover:bg-muted/20 transition-colors">
-                                    <div className="flex items-center gap-1 min-w-0">
+                                    <div className="flex items-center gap-4 min-w-0">
                                         <span
-                                            className="text-xl font-bold cursor-pointer hover:text-red-500 transition-colors shrink-0"
+                                            className="text-5xl font-black cursor-pointer hover:text-red-500 transition-colors shrink-0"
                                             onClick={() => {
                                                 if (!round.p0 || isChallengeMode) return;
                                                 setEditing({ index: round.p0.histIndex });
@@ -531,19 +532,19 @@ export default function PortraitView({
                                         >
                                             {round.p0?.score ?? "-"}
                                         </span>
-                                        <span className="text-sm font-semibold text-muted-foreground truncate">{round.p0 ? rem.r0 : ""}</span>
+                                        <span className="text-3xl font-semibold text-muted-foreground">{round.p0 ? rem.r0 : ""}</span>
                                     </div>
                                     <span />
                                     <div className="flex justify-center">
-                                        <span className="w-7 h-7 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground shrink-0">
+                                        <span className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-xl font-bold text-muted-foreground shrink-0">
                                             {rnd}
                                         </span>
                                     </div>
                                     <span />
-                                    <div className="flex items-center gap-1 justify-end min-w-0">
-                                        <span className="text-sm font-semibold text-muted-foreground truncate">{round.p1 ? rem.r1 : ""}</span>
+                                    <div className="flex items-center gap-4 justify-end min-w-0">
+                                        <span className="text-3xl font-semibold text-muted-foreground">{round.p1 ? rem.r1 : ""}</span>
                                         <span
-                                            className="text-xl font-bold cursor-pointer hover:text-red-500 transition-colors shrink-0"
+                                            className="text-5xl font-black cursor-pointer hover:text-red-500 transition-colors shrink-0"
                                             onClick={() => {
                                                 if (!round.p1 || isChallengeMode) return;
                                                 setEditing({ index: round.p1.histIndex });
@@ -587,7 +588,7 @@ export default function PortraitView({
                             <button
                                 key={score}
                                 onClick={() => handleQuickScore(score)}
-                                className="bg-muted hover:bg-muted/70 text-foreground py-2 px-1 rounded-lg font-bold w-full text-xs transition-all active:scale-95 min-w-0"
+                                className="bg-red-700 hover:bg-red-900 text-white py-2 px-1 rounded-lg font-bold w-full text-xs transition-all active:scale-95 min-w-0"
                             >
                                 {score}
                             </button>
@@ -613,7 +614,7 @@ export default function PortraitView({
                         <button
                             key={n}
                             onClick={() => handleNumber(n)}
-                            className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-bold transition-all active:scale-95"
+                            className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-black transition-all active:scale-95"
                         >
                             {n}
                         </button>
@@ -626,7 +627,7 @@ export default function PortraitView({
                     </button>
                     <button
                         onClick={() => handleNumber("0")}
-                        className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-bold transition-all active:scale-95"
+                        className="bg-muted hover:bg-muted/70 text-foreground py-3 rounded-xl text-xl font-black transition-all active:scale-95"
                     >
                         0
                     </button>

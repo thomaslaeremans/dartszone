@@ -57,6 +57,7 @@ export default function LandscapeView({
     const [matchHistory, setMatchHistory] = useState<any[]>([]);
     const [matchStartTime] = useState<number>(Date.now());
     const [elapsed, setElapsed] = useState(0);
+    const [bottomHeight, setBottomHeight] = useState(0);
 
     const [checkoutPending, setCheckoutPending] = useState<{
         score: number;
@@ -410,6 +411,20 @@ export default function LandscapeView({
             {/* LEFT — PLAYER CARDS + HISTORY (2/3) */}
             <div className="relative flex flex-col w-2/3 overflow-hidden border-r">
 
+             {/* INPUT OVERLAY */}
+            {input && !editing && !checkoutPending && (
+                <div
+                    className="absolute left-0 right-0 flex items-center justify-center z-40 pointer-events-none"
+                    style={{ top: 0, bottom: Math.max(0, bottomHeight + 30) }}
+                >
+                    <div className={`bg-black/80 backdrop-blur-sm rounded-2xl px-10 py-6 shadow-2xl border ${inputError ? 'border-red-500' : 'border-white/10'}`}>
+                        <div className={`text-7xl font-black font-mono tracking-widest ${inputError ? "text-red-400" : "text-white"}`}>
+                            {input}
+                        </div>
+                    </div>
+                </div>
+            )}
+
                 {/* EDITING MODAL — alleen over linker kolom */}
                 {editing && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center">
@@ -449,24 +464,25 @@ export default function LandscapeView({
                                     </div>
                                 )}
                                 <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${isActive ? 'bg-white/20 text-white' : 'bg-muted text-foreground'}`}>
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg ${isActive ? 'bg-white/20 text-white' : 'bg-muted text-foreground'}`}>
                                         {player.charAt(0).toUpperCase()}
                                     </div>
                                     <div>
-                                        <p className={`font-bold text-sm ${isActive ? 'text-white' : 'text-foreground'}`}>{player}</p>
-                                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
-                                            Legs: {legsWon[index]}
-                                        </span>
+                                        <p className={`font-bold text-xl ${isActive ? 'text-white' : 'text-foreground'}`}>{player}</p>
                                     </div>
                                 </div>
+                                <div className="flex items-center justify-between">
+                                    <p className={`text-8xl font-black tracking-tight leading-none mt-1 ${isActive ? 'text-white' : 'text-foreground'}`}>
+                                        {scores[index]}
+                                    </p>
+                                    <span className={`text-xl px-2 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
+                                        Legs: {legsWon[index]}
+                                    </span>
+                                </div>
 
-                                <p className={`text-6xl font-black tracking-tight leading-none mt-1 ${isActive ? 'text-white' : 'text-foreground'}`}>
-                                    {scores[index]}
-                                </p>
-
-                                <div className={`flex items-center gap-1 text-xs ${isActive ? 'text-white/70' : 'text-muted-foreground'}`}>
+                                <div className={`flex items-center gap-1 text-lg ${isActive ? 'text-white/70' : 'text-muted-foreground'}`}>
                                     <Target className="w-3 h-3" />
-                                    <span>Avg: {getLegAverage(index)}</span>
+                                    <span>Gem: {getLegAverage(index)}</span>
                                 </div>
 
                                 {isActive && (
@@ -485,11 +501,11 @@ export default function LandscapeView({
                 {/* HISTORY TABLE */}
                 <div className="flex flex-col flex-1 overflow-hidden">
                     <div className="grid grid-cols-5 px-4 py-3 border-b bg-muted/30">
-                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-left truncate">{settings.players[0].toUpperCase()}</span>
+                        <span className="text-lg font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-left truncate">{settings.players[0].toUpperCase()}</span>
                         <span className="col-span-1" />
-                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-center">RND</span>
+                        <span className="text-lg font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-center">RND</span>
                         <span className="col-span-1" />
-                        <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-right truncate">{settings.players[1].toUpperCase()}</span>
+                        <span className="text-lg font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-right truncate">{settings.players[1].toUpperCase()}</span>
                     </div>
 
                     <div className="flex-1 overflow-y-auto no-scrollbar">
@@ -529,7 +545,7 @@ export default function LandscapeView({
                                         <div key={roundIndex} className="grid grid-cols-5 px-4 py-3 border-b items-center hover:bg-muted/20 transition-colors">
                                             <div className="flex items-center gap-3">
                                                 <span
-                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                                                    className="text-5xl font-black cursor-pointer hover:text-red-500 transition-colors"
                                                     onClick={() => {
                                                         if (!round.p0 || isChallengeMode) return;
                                                         setEditing({ index: round.p0.histIndex });
@@ -538,19 +554,19 @@ export default function LandscapeView({
                                                 >
                                                     {round.p0?.score ?? "-"}
                                                 </span>
-                                                <span className="text-lg font-semibold text-muted-foreground">{round.p0 ? rem.r0 : ""}</span>
+                                                <span className="text-3xl font-semibold text-muted-foreground">{round.p0 ? rem.r0 : ""}</span>
                                             </div>
                                             <span />
                                             <div className="flex justify-center">
-                                                <span className="w-8 h-8 rounded-full bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground">
+                                                <span className="w-12 h-12 rounded-full bg-muted flex items-center justify-center text-lg font-bold text-muted-foreground">
                                                     {rnd}
                                                 </span>
                                             </div>
                                             <span />
                                             <div className="flex items-center gap-3 justify-end">
-                                                <span className="text-lg font-semibold text-muted-foreground">{round.p1 ? rem.r1 : ""}</span>
+                                                <span className="text-3xl font-semibold text-muted-foreground">{round.p1 ? rem.r1 : ""}</span>
                                                 <span
-                                                    className="text-2xl font-bold cursor-pointer hover:text-red-500 transition-colors"
+                                                    className="text-5xl font-black cursor-pointer hover:text-red-500 transition-colors"
                                                     onClick={() => {
                                                         if (!round.p1 || isChallengeMode) return;
                                                         setEditing({ index: round.p1.histIndex });
@@ -588,7 +604,7 @@ export default function LandscapeView({
                                 <button
                                     key={score}
                                     onClick={() => handleQuickScore(score)}
-                                    className="bg-muted hover:bg-muted/70 text-foreground rounded-lg py-2 text-sm font-bold transition-all active:scale-95 w-full"
+                                    className="bg-red-700 hover:bg-red-900 text-white rounded-lg py-2 text-sm font-bold transition-all active:scale-95 w-full"
                                 >
                                     {score}
                                 </button>
@@ -620,22 +636,13 @@ export default function LandscapeView({
                     </div>
                 )}
 
-                {/* Score display */}
-                <div>
-                    <div className={`rounded-xl border-2 py-3 px-4 text-center transition-all ${inputError ? 'border-red-500 bg-red-50 dark:bg-red-950' : 'border-border bg-muted/30'}`}>
-                        <span className={`text-4xl font-black tracking-widest font-mono ${input ? 'text-foreground' : 'text-muted-foreground/30'}`}>
-                            {input ? input.padStart(3, '\u00A0') : '000'}
-                        </span>
-                    </div>
-                </div>
-
                 {/* Numpad */}
                 <div className="grid grid-cols-3 gap-2 flex-1">
                     {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
                         <button
                             key={n}
                             onClick={() => handleNumber(n)}
-                            className="bg-muted hover:bg-muted/70 text-foreground rounded-xl text-2xl font-bold transition-all active:scale-95 flex items-center justify-center flex-1"
+                            className="bg-muted hover:bg-muted/70 text-foreground rounded-xl text-3xl font-black transition-all active:scale-95 flex items-center justify-center flex-1"
                         >
                             {n}
                         </button>
@@ -644,11 +651,11 @@ export default function LandscapeView({
                         onClick={handleDelete}
                         className="bg-red-600 hover:bg-red-700 text-white rounded-xl flex items-center justify-center transition-all active:scale-95 flex-1"
                     >
-                        <Delete className="w-5 h-5" />
+                        <Delete className="w-8 h-8" />
                     </button>
                     <button
                         onClick={() => handleNumber("0")}
-                        className="bg-muted hover:bg-muted/70 text-foreground rounded-xl text-2xl font-bold transition-all active:scale-95 flex-1"
+                        className="bg-muted hover:bg-muted/70 text-foreground rounded-xl text-3xl font-black transition-all active:scale-95 flex-1"
                     >
                         0
                     </button>
@@ -656,7 +663,7 @@ export default function LandscapeView({
                         onClick={handleSubmit}
                         className="bg-green-600 hover:bg-green-700 text-white rounded-xl flex items-center justify-center transition-all active:scale-95 flex-1"
                     >
-                        <Check className="w-5 h-5" />
+                        <Check className="w-8 h-8" />
                     </button>
                 </div>
 
