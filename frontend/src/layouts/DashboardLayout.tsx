@@ -7,13 +7,16 @@ import { useChallenges } from "@/context/ChallengeContext";
 import ChallengeNotifications from "@/components/Challenges/ChallengeNotifications";
 import { Badge } from "@/components/ui/badge";
 import { useBackendStatus } from "@/hooks/useBackendStatus";
-import { LogOut } from "lucide-react";
+import { LogOut, Maximize, Minimize } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
 
 export default function DashboardLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { showNotification, setShowNotification } = useChallenges();
   const backendOnline = useBackendStatus();
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   const hideFooter =
     pathname === "/dartboard" ||
@@ -23,13 +26,27 @@ export default function DashboardLayout() {
 
   const isInGame = pathname === "/dartboard";
 
+  // Sync state met browser fullscreen events (bv. Escape key)
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
   return (
     <SidebarProvider
       style={{ "--sidebar-width-icon": "4rem" } as React.CSSProperties}
       defaultOpen={!isInGame}
     >
       <div className="flex min-h-screen w-full overflow-x-hidden">
-        {/* Sidebar verbergen tijdens game */}
         {!isInGame && <AppSidebar />}
 
         <div className="flex flex-col flex-1 min-w-0 overflow-x-hidden bg-background">
@@ -45,7 +62,7 @@ export default function DashboardLayout() {
               )}
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               {isInGame && (
                 <button
                   onClick={() => {
@@ -59,6 +76,14 @@ export default function DashboardLayout() {
                   Exit Game
                 </button>
               )}
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={toggleFullscreen}
+                title={isFullscreen ? "Volledig scherm verlaten" : "Volledig scherm"}
+              >
+                {isFullscreen ? <Minimize className="h-[1.2rem] w-[1.2rem]" /> : <Maximize className="h-[1.2rem] w-[1.2rem]" />}
+              </Button>
               <ModeToggle />
             </div>
           </header>

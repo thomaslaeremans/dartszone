@@ -60,6 +60,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/tournaments/{id}/start-group-stage', [TournamentController::class, 'startGroupStage']);
     Route::post('/tournaments/{id}/start-knockout', [TournamentController::class, 'startKnockout']);
     Route::put('/tournaments/{id}/matches/{matchId}/score', [TournamentController::class, 'updateMatchScore']);
+    Route::put('/tournaments/{id}/knockout-round/{round}', [TournamentController::class, 'updateKnockoutRound']);
     Route::get('/tournaments/{id}/matches/{matchId}', [TournamentController::class, 'getMatchDetail']);
     Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']);
 

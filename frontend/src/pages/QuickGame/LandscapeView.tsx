@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Delete, Check, Zap, Target } from "lucide-react";
+import { IMPOSSIBLE_SCORES, canFinishIn1, canFinishIn2, canFinishIn3, canCheckout } from "@/lib/dartUtils";
 
 type LandscapeProps = {
     settings: GameSettings;
@@ -56,7 +57,6 @@ export default function LandscapeView({
 
     const [editing, setEditing] = useState<{ index: number } | null>(null);
     const [editInput, setEditInput] = useState("");
-    const impossibleScores = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     const [inputError, setInputError] = useState(false);
     const [legsHistory, setLegsHistory] = useState<any[]>(initialLegsHistory ?? []);
     const [matchHistory, setMatchHistory] = useState<any[]>(initialMatchHistory ?? []);
@@ -74,12 +74,6 @@ export default function LandscapeView({
         onStateChange?.(legsHistory, matchHistory);
     }, [legsHistory, matchHistory]);
 
-    const throwableScores = new Set<number>([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-        21, 22, 24, 25, 26, 27, 28, 30, 32, 33, 34, 36, 38, 39, 40,
-        42, 45, 48, 50, 51, 54, 57, 60,
-    ]);
-
     useEffect(() => {
         const timer = setInterval(() => {
             setElapsed(Math.floor((Date.now() - matchStartTime) / 1000));
@@ -91,33 +85,6 @@ export default function LandscapeView({
         const m = Math.floor(seconds / 60).toString().padStart(2, '0');
         const s = (seconds % 60).toString().padStart(2, '0');
         return `${m}:${s}`;
-    }
-
-    function canFinishIn1(score: number): boolean {
-        return (score >= 2 && score <= 40 && score % 2 === 0) || score === 50;
-    }
-
-    function canFinishIn2(score: number): boolean {
-        if (canFinishIn1(score)) return true;
-        for (const x of throwableScores) {
-            const rest = score - x;
-            if (rest >= 2 && canFinishIn1(rest)) return true;
-        }
-        return false;
-    }
-
-    function canFinishIn3(score: number): boolean {
-        if (canFinishIn2(score)) return true;
-        for (const x of throwableScores) {
-            const rest = score - x;
-            if (rest >= 2 && canFinishIn2(rest)) return true;
-        }
-        return false;
-    }
-
-    function canCheckout(score: number): boolean {
-        if (score < 2 || score > 170) return false;
-        return canFinishIn3(score);
     }
 
     const isChallengeMode = !!onThrow;
@@ -226,7 +193,7 @@ export default function LandscapeView({
 
         const score = Number(input);
 
-        if (input === "" || score > 180 || score > scores[currentPlayer] || impossibleScores.includes(score)) {
+        if (input === "" || score > 180 || score > scores[currentPlayer] || IMPOSSIBLE_SCORES.includes(score)) {
             setInputError(true);
             return;
         }
@@ -289,7 +256,7 @@ export default function LandscapeView({
 
         setInput(String(score));
 
-        if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
+        if (score > scores[currentPlayer] || IMPOSSIBLE_SCORES.includes(score)) {
             setInput("");
             return;
         }
@@ -359,7 +326,7 @@ export default function LandscapeView({
         let score = avg + variation;
         score = Math.max(0, Math.min(180, score));
         score = Math.min(score, scores[currentPlayer]);
-        if (impossibleScores.includes(score)) score -= 1;
+        if (IMPOSSIBLE_SCORES.includes(score)) score -= 1;
         handleQuickScore(score);
     }
 

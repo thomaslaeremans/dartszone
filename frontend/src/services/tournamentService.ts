@@ -111,4 +111,17 @@ export const tournamentAPI = {
     const response = await api.get(`/tournaments/${tournamentId}/results`);
     return response.data;
   },
+
+  updateKnockoutRound: async (
+    tournamentId: number,
+    round: number,
+    legs: number,
+    bracketType: 'main' | 'consolation' = 'main'
+  ) => {
+    const response = await api.put(`/tournaments/${tournamentId}/knockout-round/${round}`, {
+      legs,
+      bracket_type: bracketType,
+    });
+    return response.data;
+  },
 };

@@ -671,6 +671,32 @@ class TournamentController extends Controller
         }
     }
 
+    public function updateKnockoutRound(Request $request, $id, $round)
+    {
+        $tournament = Tournament::findOrFail($id);
+
+        if ($tournament->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'legs'         => 'required|integer|min:1',
+            'bracket_type' => 'required|in:main,consolation',
+        ]);
+
+        $matches = KnockoutMatch::where('tournament_id', $id)
+            ->where('round', $round)
+            ->where('bracket_type', $validated['bracket_type'])
+            ->where('status', '!=', 'completed')
+            ->get();
+
+        foreach ($matches as $match) {
+            $match->update(['legs' => $validated['legs']]);
+        }
+
+        return response()->json(['message' => 'Ronde instellingen bijgewerkt', 'updated' => $matches->count()]);
+    }
+
     private function promoteWinnerToNextRound(KnockoutMatch $match, Tournament $tournament)
     {
         if (!$match->winner_id) return;

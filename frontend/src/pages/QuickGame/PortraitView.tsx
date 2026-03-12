@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Delete, Check, Zap, Target } from "lucide-react";
+import { IMPOSSIBLE_SCORES, canFinishIn1, canFinishIn2, canFinishIn3, canCheckout } from "@/lib/dartUtils";
 
 type PortraitProps = {
     settings: GameSettings;
@@ -65,7 +66,6 @@ export default function PortraitView({
     }, [input, history]);
 
     const [editing, setEditing] = useState<{ index: number } | null>(null);
-    const impossibleScores = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     const [inputError, setInputError] = useState(false);
     const [legsHistory, setLegsHistory] = useState<any[]>(initialLegsHistory ?? []);
     const [matchHistory, setMatchHistory] = useState<any[]>(initialMatchHistory ?? []);
@@ -79,39 +79,6 @@ export default function PortraitView({
     useEffect(() => {
         onStateChange?.(legsHistory, matchHistory);
     }, [legsHistory, matchHistory]);
-
-    const throwableScores = new Set<number>([
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-        21, 22, 24, 25, 26, 27, 28, 30, 32, 33, 34, 36, 38, 39, 40,
-        42, 45, 48, 50, 51, 54, 57, 60,
-    ]);
-
-    function canFinishIn1(score: number): boolean {
-        return (score >= 2 && score <= 40 && score % 2 === 0) || score === 50;
-    }
-
-    function canFinishIn2(score: number): boolean {
-        if (canFinishIn1(score)) return true;
-        for (const x of throwableScores) {
-            const rest = score - x;
-            if (rest >= 2 && canFinishIn1(rest)) return true;
-        }
-        return false;
-    }
-
-    function canFinishIn3(score: number): boolean {
-        if (canFinishIn2(score)) return true;
-        for (const x of throwableScores) {
-            const rest = score - x;
-            if (rest >= 2 && canFinishIn2(rest)) return true;
-        }
-        return false;
-    }
-
-    function canCheckout(score: number): boolean {
-        if (score < 2 || score > 170) return false;
-        return canFinishIn3(score);
-    }
 
     const isChallengeMode = !!onThrow;
 
@@ -215,7 +182,7 @@ export default function PortraitView({
 
         const score = Number(input);
 
-        if (input === "" || score > 180 || score > scores[currentPlayer] || impossibleScores.includes(score)) {
+        if (input === "" || score > 180 || score > scores[currentPlayer] || IMPOSSIBLE_SCORES.includes(score)) {
             setInputError(true);
             return;
         }
@@ -278,7 +245,7 @@ export default function PortraitView({
 
         setInput(String(score));
 
-        if (score > scores[currentPlayer] || impossibleScores.includes(score)) {
+        if (score > scores[currentPlayer] || IMPOSSIBLE_SCORES.includes(score)) {
             setInput("");
             return;
         }
@@ -352,7 +319,7 @@ export default function PortraitView({
         let score = avg + variation;
         score = Math.max(0, Math.min(180, score));
         score = Math.min(score, scores[currentPlayer]);
-        if (impossibleScores.includes(score)) score -= 1;
+        if (IMPOSSIBLE_SCORES.includes(score)) score -= 1;
         handleQuickScore(score);
     }
 

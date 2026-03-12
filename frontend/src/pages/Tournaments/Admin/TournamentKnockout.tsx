@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Trophy, Edit, Check } from "lucide-react";
+import { Trophy, Edit, Check, Settings } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,10 +40,18 @@ const COL_GAP = 32;
 
 export default function TournamentKnockout({ tournament, bracketType, isOwner = false, onUpdate }: TournamentKnockoutProps) {
   const { toast } = useToast();
+
+  // Score dialog
   const [selectedMatch, setSelectedMatch] = useState<KnockoutMatch | null>(null);
   const [player1Score, setPlayer1Score] = useState(0);
   const [player2Score, setPlayer2Score] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Round settings dialog
+  const [selectedRound, setSelectedRound] = useState<{ round: number; legs: number } | null>(null);
+  const [roundLegs, setRoundLegs] = useState(3);
+  const [customLegs, setCustomLegs] = useState("");
+  const [isSavingRound, setIsSavingRound] = useState(false);
 
   const matches = tournament.knockout_matches?.filter(m => m.bracket_type === bracketType) || [];
 
@@ -67,12 +75,12 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     return `Ronde ${round}`;
   };
 
+  // Score dialog handlers
   const handleOpenScoreDialog = (match: KnockoutMatch) => {
     setSelectedMatch(match);
     setPlayer1Score(match.player1_legs_won || 0);
     setPlayer2Score(match.player2_legs_won || 0);
   };
-
   const handleCloseScoreDialog = () => { setSelectedMatch(null); setPlayer1Score(0); setPlayer2Score(0); };
 
   const handleSaveScore = async () => {
@@ -90,6 +98,30 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     } catch (error: any) {
       toast({ title: "Fout bij opslaan", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
     } finally { setIsSaving(false); }
+  };
+
+  // Round settings handlers
+  const handleOpenRoundDialog = (round: number, legs: number) => {
+    setSelectedRound({ round, legs });
+    const presets = [1, 3, 5, 7];
+    setRoundLegs(presets.includes(legs) ? legs : -1);
+    setCustomLegs(presets.includes(legs) ? "" : String(legs));
+  };
+  const handleCloseRoundDialog = () => { setSelectedRound(null); };
+
+  const handleSaveRound = async () => {
+    if (!selectedRound) return;
+    const finalLegs = roundLegs === -1 ? parseInt(customLegs) : roundLegs;
+    if (!finalLegs || finalLegs < 1) { toast({ title: "Ongeldige waarde", description: "Vul een geldig aantal legs in.", variant: "destructive" }); return; }
+    setIsSavingRound(true);
+    try {
+      await tournamentAPI.updateKnockoutRound(tournament.id, selectedRound.round, finalLegs, bracketType);
+      toast({ title: "Ronde instellingen opgeslagen!" });
+      handleCloseRoundDialog();
+      onUpdate?.();
+    } catch (error: any) {
+      toast({ title: "Fout bij opslaan", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
+    } finally { setIsSavingRound(false); }
   };
 
   if (matches.length === 0) {
@@ -239,8 +271,8 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
             const completed = roundMatches.filter(m => m.status === 'completed').length;
             const allDone = total > 0 && completed === total;
             const sampleMatch = roundMatches[0];
-            const legs = sampleMatch?.legs ?? '?';
-            const startScore = sampleMatch?.start_score ?? '?';
+            const legs = sampleMatch?.legs ?? 3;
+            const startScore = sampleMatch?.start_score ?? 501;
             const slotsInRound = getSlotsForRound(round);
             const left = colIndex * (COL_WIDTH + COL_GAP);
 
@@ -257,7 +289,18 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
                     </div>
                     <span className={`text-xs ${allDone ? 'text-white/70' : 'text-muted-foreground'}`}>Best of {legs} legs ({startScore})</span>
                   </div>
-                  {allDone && <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center shrink-0"><Check className="w-4 h-4 text-white" /></div>}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isOwner && !allDone && (
+                      <button
+                        onClick={() => handleOpenRoundDialog(round, legs)}
+                        className="w-6 h-6 rounded flex items-center justify-center bg-white/10 hover:bg-white/20 transition-colors"
+                        title="Ronde instellingen aanpassen"
+                      >
+                        <Settings className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {allDone && <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center"><Check className="w-4 h-4 text-white" /></div>}
+                  </div>
                 </div>
 
                 <div className="relative" style={{ height: totalHeight }}>
@@ -287,6 +330,7 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
         </div>
       </div>
 
+      {/* Score dialog */}
       <Dialog open={!!selectedMatch} onOpenChange={(open) => !open && handleCloseScoreDialog()}>
         <DialogContent>
           <DialogHeader>
@@ -307,6 +351,61 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
           <DialogFooter>
             <Button variant="outline" onClick={handleCloseScoreDialog}>Annuleren</Button>
             <Button onClick={handleSaveScore} disabled={isSaving || player1Score === player2Score}>{isSaving ? 'Bezig...' : 'Opslaan'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!selectedRound} onOpenChange={(open) => !open && handleCloseRoundDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ronde instellingen — {selectedRound ? getRoundName(selectedRound.round) : ''}</DialogTitle>
+            <DialogDescription>Pas het aantal legs aan voor de niet-gespeelde wedstrijden in deze ronde.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Best of (legs)</Label>
+              <div className="flex gap-2">
+                {[1, 3, 5, 7].map((n) => (
+                  <button
+                    key={n}
+                    onClick={() => { setRoundLegs(n); setCustomLegs(""); }}
+                    className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${
+                      roundLegs === n
+                        ? 'bg-red-700 text-white border-transparent'
+                        : 'bg-secondary border-transparent hover:border-primary/50'
+                    }`}
+                  >
+                    BO{n}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setRoundLegs(-1)}
+                  className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${
+                    roundLegs === -1
+                      ? 'bg-red-700 text-white border-transparent'
+                      : 'bg-secondary border-transparent hover:border-primary/50'
+                  }`}
+                >
+                  Custom
+                </button>
+              </div>
+              {roundLegs === -1 && (
+                <Input
+                  type="number"
+                  placeholder="Bijv. 9"
+                  value={customLegs}
+                  min={1}
+                  onChange={(e) => setCustomLegs(e.target.value)}
+                  autoFocus
+                />
+              )}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={handleCloseRoundDialog}>Annuleren</Button>
+            <Button onClick={handleSaveRound} disabled={isSavingRound || (roundLegs === -1 && !customLegs)}>
+              {isSavingRound ? 'Bezig...' : 'Opslaan'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
