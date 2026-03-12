@@ -482,8 +482,8 @@ export default function LandscapeView({
                                     <p className={`text-8xl font-black tracking-tight leading-none mt-1 ${isActive ? 'text-white' : 'text-foreground'}`}>
                                         {scores[index]}
                                     </p>
-                                    <span className={`text-xl px-2 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
-                                        Legs: {legsWon[index]}
+                                    <span className={`text-4xl px-3 py-0.5 rounded-full font-semibold ${isActive ? 'bg-white/20 text-white' : 'bg-muted-foreground/20 text-muted-foreground'}`}>
+                                        {legsWon[index]}
                                     </span>
                                 </div>
 
