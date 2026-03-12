@@ -46,13 +46,13 @@ export default function DashboardLayout() {
       style={{ "--sidebar-width-icon": "4rem" } as React.CSSProperties}
       defaultOpen={!isInGame}
     >
-      <div className="flex min-h-screen w-full overflow-x-hidden">
+      <div className="flex h-screen w-full overflow-hidden">
         {!isInGame && <AppSidebar />}
 
-        <div className="flex flex-col flex-1 min-w-0 overflow-x-hidden bg-background">
+        <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-background">
 
           {/* HEADER */}
-          <header className="sticky top-0 z-10 px-4 h-16 flex items-center justify-between border-b border-sidebar bg-background/80 backdrop-blur mt-3 mx-3">
+          <header className="shrink-0 px-4 h-16 flex items-center justify-between border-b border-sidebar bg-background/80 backdrop-blur">
             <div className="flex items-center gap-4">
               {!isInGame && <SidebarTrigger />}
               {backendOnline ? (
@@ -89,7 +89,7 @@ export default function DashboardLayout() {
           </header>
 
           {/* PAGE CONTENT */}
-          <div className="flex-1">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden">
             <Outlet />
           </div>
 

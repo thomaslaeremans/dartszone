@@ -340,7 +340,7 @@ export default function LandscapeView({
 
     return (
         <div
-            className={`flex flex-row ml-1 overflow-hidden ${fullscreen ? 'h-[100vh] w-[100vw]' : 'h-[calc(100vh-6rem)] w-full'}`}
+            className={`flex flex-row ml-1 overflow-hidden ${fullscreen ? 'h-[100dvh] w-[100vw]' : 'h-full w-full'}`}
         >
             {/* CHECKOUT MODAL */}
             {checkoutPending && (
