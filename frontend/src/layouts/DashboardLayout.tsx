@@ -60,10 +60,7 @@ export default function DashboardLayout() {
               ) : (
                 <Badge variant="destructive" className="bg-red-100 border border-red-600 text-red-600 dark:bg-red-950">DartsZone Offline</Badge>
               )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {isInGame && (
+               {isInGame && (
                 <button
                   onClick={() => {
                     if (window.confirm("Ben je zeker dat je de game wil verlaten?")) {
@@ -76,6 +73,9 @@ export default function DashboardLayout() {
                   Exit Game
                 </button>
               )}
+            </div>
+
+            <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="icon"
@@ -89,7 +89,7 @@ export default function DashboardLayout() {
           </header>
 
           {/* PAGE CONTENT */}
-          <div className="flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0">
             <Outlet />
           </div>
 

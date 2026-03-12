@@ -3,7 +3,9 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useOrientation } from '@/hooks/useOrientation';
 import { tabletService, TabletMatch } from '@/services/tabletService';
 import { GameSettings } from '@/types/GameSettings';
-import { Loader2, ArrowLeft } from 'lucide-react';
+import { Loader2, ArrowLeft, Sun, Moon, Maximize, Minimize } from 'lucide-react';
+import { useTheme } from '@/components/theme-provider';
+import { Button } from '@/components/ui/button';
 
 import PortraitView from '@/pages/QuickGame/PortraitView';
 import LandscapeView from '@/pages/QuickGame/LandscapeView';
@@ -40,6 +42,24 @@ export default function TabletDartboard() {
   const location = useLocation();
   const navigate = useNavigate();
   const orientation = useOrientation();
+  const { theme, setTheme } = useTheme();
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
   const [match, setMatch] = useState<TabletMatch | null>(location.state?.match ?? null);
   const [loading, setLoading] = useState(!location.state?.match);
@@ -260,7 +280,7 @@ export default function TabletDartboard() {
     setHistory,
     legsWon,
     setLegsWon,
-    fullscreen: true,
+    fullscreen: false,
     initialLegsHistory: legsHistory,
     initialMatchHistory: matchHistory,
     onStateChange: (newLegsHistory: any[][], newMatchHistory: any[]) => {
@@ -271,18 +291,37 @@ export default function TabletDartboard() {
   };
 
   return (
-    <div className="w-full h-full relative">
-      {orientation === 'portrait' ? (
-        <PortraitView {...sharedProps} />
-      ) : (
-        <LandscapeView {...sharedProps} />
-      )}
-      {isSaving && (
-        <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center z-50 gap-3">
-          <div className="w-12 h-12 border-4 border-white/20 border-t-white rounded-full animate-spin" />
-          <span className="text-white font-bold text-lg">Opslaan...</span>
-        </div>
-      )}
+    <div className="flex flex-col w-full" style={{ height: '100dvh' }}>
+      {/* HEADER */}
+      <header className="shrink-0 h-12 px-4 flex items-center justify-end gap-2 border-b border-border bg-background/80 backdrop-blur">
+        <Button variant="outline" size="icon" onClick={toggleTheme}>
+          {theme === 'dark'
+            ? <Sun className="h-[1.2rem] w-[1.2rem]" />
+            : <Moon className="h-[1.2rem] w-[1.2rem]" />
+          }
+        </Button>
+        <Button variant="outline" size="icon" onClick={toggleFullscreen}>
+          {isFullscreen
+            ? <Minimize className="h-[1.2rem] w-[1.2rem]" />
+            : <Maximize className="h-[1.2rem] w-[1.2rem]" />
+          }
+        </Button>
+      </header>
+
+      {/* GAME */}
+      <div className="flex-1 relative overflow-hidden">
+        {orientation === 'portrait' ? (
+          <PortraitView {...sharedProps} />
+        ) : (
+          <LandscapeView {...sharedProps} />
+        )}
+        {isSaving && (
+          <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center z-50 gap-3">
+            <div className="w-12 h-12 border-4 border-white/20 border-t-white rounded-full animate-spin" />
+            <span className="text-white font-bold text-lg">Opslaan...</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
