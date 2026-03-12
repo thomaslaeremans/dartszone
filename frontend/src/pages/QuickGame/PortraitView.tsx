@@ -21,6 +21,9 @@ type PortraitProps = {
     onThrow?: (score: number, dartsUsed?: number) => void;
     disabled?: boolean;
     fullscreen?: boolean;
+    initialLegsHistory?: any[][];
+    initialMatchHistory?: any[];
+    onStateChange?: (legsHistory: any[][], matchHistory: any[]) => void;
     onLegFinished?: (legHistory: { player: number; score: number }[]) => void;
     onMatchFinished?: (payload: { winner: string; legsWon: number[]; matchHistory: any[]; legsHistory: any[][]; checkoutDarts: number }) => void;
 };
@@ -42,6 +45,9 @@ export default function PortraitView({
     onThrow,
     disabled = false,
     fullscreen = false,
+    initialLegsHistory,
+    initialMatchHistory,
+    onStateChange,
     onLegFinished,
     onMatchFinished,
 }: PortraitProps) {
@@ -61,13 +67,18 @@ export default function PortraitView({
     const [editing, setEditing] = useState<{ index: number } | null>(null);
     const impossibleScores = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     const [inputError, setInputError] = useState(false);
-    const [legsHistory, setLegsHistory] = useState<any[]>([]);
-    const [matchHistory, setMatchHistory] = useState<any[]>([]);
+    const [legsHistory, setLegsHistory] = useState<any[]>(initialLegsHistory ?? []);
+    const [matchHistory, setMatchHistory] = useState<any[]>(initialMatchHistory ?? []);
 
     const [checkoutPending, setCheckoutPending] = useState<{
         score: number;
         isQuickScore: boolean;
     } | null>(null);
+
+    // Notify parent wanneer legsHistory of matchHistory verandert
+    useEffect(() => {
+        onStateChange?.(legsHistory, matchHistory);
+    }, [legsHistory, matchHistory]);
 
     const throwableScores = new Set<number>([
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
@@ -352,7 +363,6 @@ export default function PortraitView({
     }, [currentPlayer]);
 
     return (
-        // max-w-full + overflow-x-hidden op de root voorkomt horizontale scroll
         <div className={`flex flex-col w-full max-w-full p-3 gap-3 ${fullscreen ? 'h-[100dvh]' : 'h-[calc(100dvh-5rem)]'} relative overflow-x-hidden overflow-y-hidden`}>
 
             {/* CHECKOUT MODAL */}
@@ -419,7 +429,6 @@ export default function PortraitView({
             )}
 
             {/* SCOREBORD */}
-            {/* min-w-0 op de row + op elke kaart zodat ze nooit buiten hun helft groeien */}
             <div className="flex flex-row gap-3 w-full min-w-0 shrink-0">
                 {settings.players.map((player, index) => {
                     const isActive = index === currentPlayer;
@@ -442,7 +451,6 @@ export default function PortraitView({
                                 </div>
                             </div>
 
-                            {/* score kan niet breder worden dan de kaart */}
                             <div className="flex items-center justify-between">
                                 <p className={`text-6xl font-black w-fit tracking-tight leading-none mt-1 truncate ${isActive ? 'text-white' : 'text-foreground'}`}>
                                     {scores[index]}
@@ -472,7 +480,6 @@ export default function PortraitView({
 
             {/* HISTORY */}
             <div className="rounded-xl flex-1 overflow-y-auto overflow-x-hidden no-scrollbar min-h-0">
-                {/* Header */}
                 <div className="grid grid-cols-5 px-2 py-2 border-b bg-muted/30 sticky top-0">
                     <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground col-span-1 text-left truncate">{settings.players[0].toUpperCase()}</span>
                     <span className="col-span-1" />
@@ -488,14 +495,9 @@ export default function PortraitView({
                     </div>
                 ) : (
                     (() => {
-                        // Groepeer history per ronde: elke speler gooit één keer per ronde
                         const rounds: { p0?: { score: number; histIndex: number }; p1?: { score: number; histIndex: number } }[] = [];
-                        let p0Scores = Number(settings.startScore);
-                        let p1Scores = Number(settings.startScore);
-                        const roundScores: { p0: number; p1: number }[] = [];
 
                         history.forEach((entry, i) => {
-                            // Zoek de ronde voor deze entry: tel hoeveel entries van dezelfde speler er al zijn
                             const countBefore = history.slice(0, i).filter(h => h.player === entry.player).length;
                             if (!rounds[countBefore]) rounds[countBefore] = {};
                             if (entry.player === 0) {
@@ -505,7 +507,6 @@ export default function PortraitView({
                             }
                         });
 
-                        // Bereken resterende score per ronde
                         let running0 = Number(settings.startScore);
                         let running1 = Number(settings.startScore);
                         const roundRemainders = rounds.map(round => {
@@ -572,7 +573,6 @@ export default function PortraitView({
                     </div>
                 )}
 
-                {/* QUICK SCORES — overflow-hidden zodat ze nooit buiten de breedte gaan */}
                 <div className="flex gap-1 border-b pb-2 overflow-hidden">
                     {canCheckout(scores[currentPlayer]) && (
                         <button
@@ -608,7 +608,6 @@ export default function PortraitView({
                     )}
                 </div>
 
-                {/* KEYPAD */}
                 <div className="grid grid-cols-3 gap-2 w-full">
                     {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((n) => (
                         <button

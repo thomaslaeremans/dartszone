@@ -4,7 +4,6 @@ import { useOrientation } from '@/hooks/useOrientation';
 import { tabletService, TabletMatch } from '@/services/tabletService';
 import { GameSettings } from '@/types/GameSettings';
 import { Loader2, ArrowLeft } from 'lucide-react';
-import logo from '@/assets/Logo.png';
 
 import PortraitView from '@/pages/QuickGame/PortraitView';
 import LandscapeView from '@/pages/QuickGame/LandscapeView';
@@ -21,6 +20,21 @@ function calcMatchAverage(history: { player: number; score: number }[], playerIn
   return parseFloat(((totalScored / darts) * 3).toFixed(2));
 }
 
+function storageKey(matchId: string | number) {
+  return `tablet_match_state_${matchId}`;
+}
+
+interface PersistedState {
+  gameStarted: boolean;
+  scores: number[];
+  currentPlayer: number;
+  legStarter: number;
+  history: { player: number; score: number }[];
+  legsWon: number[];
+  legsHistory: { player: number; score: number }[][];
+  matchHistory: { player: number; score: number }[];
+}
+
 export default function TabletDartboard() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
@@ -31,18 +45,46 @@ export default function TabletDartboard() {
   const [loading, setLoading] = useState(!location.state?.match);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Als match al in_progress of completed is, sla bull-winner scherm over
-  const [gameStarted, setGameStarted] = useState(
-    () => (location.state?.match?.status === 'in_progress' || location.state?.match?.status === 'completed')
-  );
+  // Laad opgeslagen state
+  const savedState: PersistedState | null = (() => {
+    if (!id) return null;
+    try {
+      const raw = localStorage.getItem(storageKey(id));
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  })();
 
-  // Game state
-  const [scores, setScores] = useState<number[]>([]);
-  const [currentPlayer, setCurrentPlayer] = useState(0);
-  const [legStarter, setLegStarter] = useState(0);
+  const [gameStarted, setGameStarted] = useState<boolean>(() => {
+    if (savedState) return savedState.gameStarted;
+    return location.state?.match?.status === 'in_progress' || location.state?.match?.status === 'completed';
+  });
+
+  const [scores, setScores] = useState<number[]>(savedState?.scores ?? []);
+  const [currentPlayer, setCurrentPlayer] = useState<number>(savedState?.currentPlayer ?? 0);
+  const [legStarter, setLegStarter] = useState<number>(savedState?.legStarter ?? 0);
   const [input, setInput] = useState('');
-  const [history, setHistory] = useState<{ player: number; score: number }[]>([]);
-  const [legsWon, setLegsWon] = useState<number[]>([0, 0]);
+  const [history, setHistory] = useState<{ player: number; score: number }[]>(savedState?.history ?? []);
+  const [legsWon, setLegsWon] = useState<number[]>(savedState?.legsWon ?? [0, 0]);
+  const [legsHistory, setLegsHistory] = useState<{ player: number; score: number }[][]>(savedState?.legsHistory ?? []);
+  const [matchHistory, setMatchHistory] = useState<{ player: number; score: number }[]>(savedState?.matchHistory ?? []);
+
+  // Automatisch persisteren zodra één van de state-waarden verandert
+  useEffect(() => {
+    if (!id || !gameStarted) return;
+    try {
+      const state: PersistedState = {
+        gameStarted,
+        scores,
+        currentPlayer,
+        legStarter,
+        history,
+        legsWon,
+        legsHistory,
+        matchHistory,
+      };
+      localStorage.setItem(storageKey(id), JSON.stringify(state));
+    } catch {}
+  }, [id, gameStarted, scores, currentPlayer, legStarter, history, legsWon, legsHistory, matchHistory]);
 
   useEffect(() => {
     if (match) return;
@@ -62,14 +104,15 @@ export default function TabletDartboard() {
 
   useEffect(() => {
     if (!match) return;
-    setLegsWon([match.player1_legs_won ?? 0, match.player2_legs_won ?? 0]);
-    // Scores altijd initialiseren op start_score (= begin van de huidige/volgende leg)
-    setScores([match.start_score ?? 501, match.start_score ?? 501]);
+    // Enkel initialiseren als er geen opgeslagen state is
+    if (!savedState) {
+      setLegsWon([match.player1_legs_won ?? 0, match.player2_legs_won ?? 0]);
+      setScores([match.start_score ?? 501, match.start_score ?? 501]);
+    }
     setLoading(false);
   }, [match]);
 
-  // Wordt aangeroepen vanuit PortraitView/LandscapeView als de match afgelopen is
-  const handleMatchFinished = useCallback(async ({ winner, legsWon: finalLegsWon, matchHistory, legsHistory: finalLegsHistory, checkoutDarts }: {
+  const handleMatchFinished = useCallback(async ({ winner, legsWon: finalLegsWon, matchHistory: finalMatchHistory, legsHistory: finalLegsHistory, checkoutDarts }: {
     winner: string;
     legsWon: number[];
     matchHistory: { player: number; score: number }[];
@@ -79,8 +122,8 @@ export default function TabletDartboard() {
     if (!match) return;
     setIsSaving(true);
 
-    const p1Avg = calcMatchAverage(matchHistory, 0, checkoutDarts);
-    const p2Avg = calcMatchAverage(matchHistory, 1, checkoutDarts);
+    const p1Avg = calcMatchAverage(finalMatchHistory, 0, checkoutDarts);
+    const p2Avg = calcMatchAverage(finalMatchHistory, 1, checkoutDarts);
 
     try {
       await tabletService.updateScore(
@@ -90,7 +133,7 @@ export default function TabletDartboard() {
         match.match_type,
         p1Avg,
         p2Avg,
-        { history: matchHistory, legs_history: finalLegsHistory, checkout_darts: checkoutDarts },
+        { history: finalMatchHistory, legs_history: finalLegsHistory, checkout_darts: checkoutDarts },
       );
     } catch (e: any) {
       const msg = e?.response?.data?.message ?? e?.message ?? 'Onbekende fout';
@@ -100,6 +143,9 @@ export default function TabletDartboard() {
       setIsSaving(false);
       return;
     }
+
+    // Match afgelopen — opgeslagen state verwijderen
+    if (id) localStorage.removeItem(storageKey(id));
 
     const settings: GameSettings = {
       mode: 'x01',
@@ -113,7 +159,7 @@ export default function TabletDartboard() {
         winner,
         settings,
         legsWon: finalLegsWon,
-        history: matchHistory,
+        history: finalMatchHistory,
         legsHistory: finalLegsHistory,
         checkoutDarts,
         matchId: match.id,
@@ -121,7 +167,7 @@ export default function TabletDartboard() {
         player2Id: match.player2?.id ?? null,
       }
     });
-  }, [match, navigate]);
+  }, [match, navigate, id]);
 
   if (loading || !match) {
     return (
@@ -141,11 +187,9 @@ export default function TabletDartboard() {
     ],
   };
 
-  // Bull winner selectie
   if (!gameStarted) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'radial-gradient(ellipse at 60% 40%, #f0f0f0 0%, #e2e2e2 100%)' }}>
-        {/* Top bar */}
         <div className="relative flex items-center px-6 py-4">
           <button
             onClick={() => navigate('/tablet/block')}
@@ -153,32 +197,23 @@ export default function TabletDartboard() {
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <div className="absolute left-1/2 -translate-x-1/2">
-            <img src={logo} alt="DartsZone Logo" className="h-16" />
-          </div>
         </div>
 
-        {/* Card */}
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="bg-white rounded-3xl shadow-xl w-full max-w-sm p-8" style={{ boxShadow: '0 8px 40px rgba(0,0,0,0.10)' }}>
-
-            {/* Players */}
             <div className="flex items-center justify-center gap-4 mb-6">
               <span className="text-2xl font-black text-gray-900 flex-1 text-right truncate">{settings.players[0]}</span>
               <span className="text-xs font-semibold text-gray-400 uppercase tracking-widest shrink-0">vs</span>
               <span className="text-2xl font-black text-gray-900 flex-1 text-left truncate">{settings.players[1]}</span>
             </div>
 
-            {/* Match info */}
             <div className="flex justify-center gap-4 mb-8">
               <span className="text-xs text-gray-400 font-medium bg-gray-100 rounded-full px-3 py-1">Best of {settings.bestOf}</span>
               <span className="text-xs text-gray-400 font-medium bg-gray-100 rounded-full px-3 py-1">{settings.startScore} punten</span>
             </div>
 
-            {/* Divider */}
             <div className="border-t border-gray-100 mb-6" />
 
-            {/* Bull winner */}
             <p className="text-center text-sm font-semibold text-gray-600 mb-4">Bull winner:</p>
             <div className="flex flex-col gap-3">
               {settings.players.map((player, i) => (
@@ -191,24 +226,19 @@ export default function TabletDartboard() {
                     tabletService.startMatch(match.id, match.match_type).catch(() => {});
                   }}
                   className="w-full py-4 rounded-2xl font-bold text-base transition-all active:scale-95"
-                  style={i === 0
-                    ? { background: 'linear-gradient(135deg, #e53e3e, #c53030)', color: 'white', boxShadow: '0 4px 14px rgba(197,48,48,0.35)' }
-                    : { background: 'linear-gradient(135deg, #e53e3e, #c53030)', color: 'white', boxShadow: '0 4px 14px rgba(197,48,48,0.35)' }
-                  }
+                  style={{ background: 'linear-gradient(135deg, #e53e3e, #c53030)', color: 'white', boxShadow: '0 4px 14px rgba(197,48,48,0.35)' }}
                 >
                   {player}
                 </button>
               ))}
             </div>
 
-            {/* Footer hint */}
             <p className="text-center text-xs text-gray-400 mt-6">
               Kies wie het bull-gooien heeft gewonnen om de match te starten.
             </p>
           </div>
         </div>
 
-        {/* Bottom bar */}
         <div className="py-4 text-center">
           <p className="text-xs text-gray-400">© 2024 DartsZone. Precision and sportsmanship.</p>
         </div>
@@ -231,6 +261,12 @@ export default function TabletDartboard() {
     legsWon,
     setLegsWon,
     fullscreen: true,
+    initialLegsHistory: legsHistory,
+    initialMatchHistory: matchHistory,
+    onStateChange: (newLegsHistory: any[][], newMatchHistory: any[]) => {
+      setLegsHistory(newLegsHistory);
+      setMatchHistory(newMatchHistory);
+    },
     onMatchFinished: handleMatchFinished,
   };
 

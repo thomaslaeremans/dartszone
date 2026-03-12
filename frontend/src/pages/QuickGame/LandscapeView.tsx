@@ -22,6 +22,9 @@ type LandscapeProps = {
     onThrow?: (score: number, dartsUsed?: number) => void;
     disabled?: boolean;
     fullscreen?: boolean;
+    initialLegsHistory?: any[][];
+    initialMatchHistory?: any[];
+    onStateChange?: (legsHistory: any[][], matchHistory: any[]) => void;
     onLegFinished?: (legHistory: { player: number; score: number }[]) => void;
     onMatchFinished?: (payload: { winner: string; legsWon: number[]; matchHistory: any[]; legsHistory: any[][]; checkoutDarts: number }) => void;
 };
@@ -43,6 +46,9 @@ export default function LandscapeView({
     onThrow,
     disabled = false,
     fullscreen = false,
+    initialLegsHistory,
+    initialMatchHistory,
+    onStateChange,
     onLegFinished,
     onMatchFinished,
 }: LandscapeProps) {
@@ -53,8 +59,8 @@ export default function LandscapeView({
     const [editInput, setEditInput] = useState("");
     const impossibleScores = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     const [inputError, setInputError] = useState(false);
-    const [legsHistory, setLegsHistory] = useState<any[]>([]);
-    const [matchHistory, setMatchHistory] = useState<any[]>([]);
+    const [legsHistory, setLegsHistory] = useState<any[]>(initialLegsHistory ?? []);
+    const [matchHistory, setMatchHistory] = useState<any[]>(initialMatchHistory ?? []);
     const [matchStartTime] = useState<number>(Date.now());
     const [elapsed, setElapsed] = useState(0);
     const [bottomHeight, setBottomHeight] = useState(0);
@@ -63,6 +69,11 @@ export default function LandscapeView({
         score: number;
         isQuickScore: boolean;
     } | null>(null);
+
+    // Notify parent wanneer legsHistory of matchHistory verandert
+    useEffect(() => {
+        onStateChange?.(legsHistory, matchHistory);
+    }, [legsHistory, matchHistory]);
 
     const throwableScores = new Set<number>([
         1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
@@ -361,7 +372,6 @@ export default function LandscapeView({
 
     const quickPresets = [45, 57, 60, 100, 140, 180];
 
-    // useSidebar is alleen beschikbaar binnen DashboardLayout — veilig opvangen voor tablet
     let open = false;
     let isMobile = false;
     try {
@@ -425,7 +435,7 @@ export default function LandscapeView({
                 </div>
             )}
 
-                {/* EDITING MODAL — alleen over linker kolom */}
+                {/* EDITING MODAL */}
                 {editing && (
                     <div className="absolute inset-0 bg-black/80 backdrop-blur-sm z-40 flex items-center justify-center">
                         <div className="bg-background border p-6 rounded-xl shadow-xl w-80 text-center">
@@ -583,7 +593,7 @@ export default function LandscapeView({
                         )}
                     </div>
 
-                    {/* Quick presets — onder history */}
+                    {/* Quick presets */}
                     <div className="px-4 py-3 border-t">
                         <div className="flex items-center gap-2">
                             {canCheckout(scores[currentPlayer]) && (
