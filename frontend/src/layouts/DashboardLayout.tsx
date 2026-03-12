@@ -46,7 +46,7 @@ export default function DashboardLayout() {
       style={{ "--sidebar-width-icon": "4rem" } as React.CSSProperties}
       defaultOpen={!isInGame}
     >
-      <div className="flex h-screen w-full overflow-hidden">
+      <div className="flex w-full overflow-hidden" style={{ height: '100dvh' }}>
         {!isInGame && <AppSidebar />}
 
         <div className="flex flex-col flex-1 min-w-0 overflow-hidden bg-background">
