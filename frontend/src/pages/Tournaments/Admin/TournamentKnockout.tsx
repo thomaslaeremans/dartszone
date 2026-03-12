@@ -19,6 +19,8 @@ interface KnockoutMatch {
   winner?: { id: number; name: string };
   player1_legs_won: number;
   player2_legs_won: number;
+  player1_average?: number | null;
+  player2_average?: number | null;
   legs: number;
   start_score: number;
 }
@@ -137,20 +139,30 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
       className="absolute border rounded-lg overflow-hidden bg-background"
       style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
     >
-      <div className={`flex items-center justify-between h-[50%] ${
+      <div className={`flex items-center justify-between border-b ${
         match.winner?.id === match.player1?.id
-          ? 'bg-green-100 border-b border-green-300 dark:bg-green-950 dark:border-green-700'
-          : 'border-b'
-      }`}>
-        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player1?.name || 'TBD'}</span>
+          ? 'bg-green-100 border-green-300 dark:bg-green-950 dark:border-green-700'
+          : ''
+      }`} style={{ height: CARD_HEIGHT / 2 }}>
+        <div className="flex items-center gap-1.5 min-w-0 px-3 flex-1">
+          <span className="font-medium text-sm truncate min-w-0">{match.player1?.name || 'TBD'}</span>
+          {match.status === 'completed' && match.player1_average != null && (
+            <span className="text-xs text-muted-foreground shrink-0">{Number(match.player1_average).toFixed(2)}</span>
+          )}
+        </div>
         {match.status === 'completed' && match.player1 && (
           <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player1_legs_won}</span>
         )}
       </div>
-      <div className={`flex items-center justify-between h-[50%] ${
+      <div className={`flex items-center justify-between ${
         match.winner?.id === match.player2?.id ? 'bg-green-100 dark:bg-green-950' : ''
-      }`}>
-        <span className="font-medium text-sm truncate px-3 min-w-0">{match.player2?.name || 'TBD'}</span>
+      }`} style={{ height: CARD_HEIGHT / 2 }}>
+        <div className="flex items-center gap-1.5 min-w-0 px-3 flex-1">
+          <span className="font-medium text-sm truncate min-w-0">{match.player2?.name || 'TBD'}</span>
+          {match.status === 'completed' && match.player2_average != null && (
+            <span className="text-xs text-muted-foreground shrink-0">{Number(match.player2_average).toFixed(2)}</span>
+          )}
+        </div>
         {match.status === 'completed' && match.player2 && (
           <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player2_legs_won}</span>
         )}
@@ -158,8 +170,8 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
       {isOwner && match.player1 && match.player2 && (
         <button
           onClick={() => handleOpenScoreDialog(match)}
-          className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-1 py-0.5 text-[11px] font-medium bg-muted hover:bg-muted/70 text-muted-foreground hover:text-foreground transition-colors border-t border-border"
-          style={{ height: 20, bottom: -20, position: 'relative' }}
+          className="absolute flex items-center justify-center gap-1 text-[11px] font-medium bg-muted hover:bg-red-600 hover:text-white text-muted-foreground transition-colors border border-border rounded-full shadow-sm z-10"
+          style={{ width: 52, height: 20, top: CARD_HEIGHT / 2 - 10, right: 6 }}
         >
           <Edit className="h-2.5 w-2.5" /> Score
         </button>

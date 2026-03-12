@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Delete, Check, Zap, Target } from "lucide-react";
-import { useSidebar } from "@/components/ui/sidebar";
 
 type LandscapeProps = {
     settings: GameSettings;
@@ -372,20 +371,9 @@ export default function LandscapeView({
 
     const quickPresets = [45, 57, 60, 100, 140, 180];
 
-    let open = false;
-    let isMobile = false;
-    try {
-        const sidebar = useSidebar();
-        open = sidebar.open;
-        isMobile = sidebar.isMobile;
-    } catch {
-        // Tablet context: geen sidebar, gebruik volledige breedte
-    }
-
     return (
         <div
-            className={`flex flex-row ml-1 overflow-hidden ${fullscreen ? 'h-[100vh] w-[100vw]' : 'h-[calc(100vh-6rem)]'}`}
-            style={fullscreen ? undefined : { width: isMobile ? '100vw' : open ? 'calc(100vw - 17rem)' : 'calc(100vw - 5rem)' }}
+            className={`flex flex-row ml-1 overflow-hidden ${fullscreen ? 'h-[100vh] w-[100vw]' : 'h-[calc(100vh-6rem)] w-full'}`}
         >
             {/* CHECKOUT MODAL */}
             {checkoutPending && (

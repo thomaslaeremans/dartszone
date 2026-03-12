@@ -6,60 +6,92 @@ import { GameSettings } from "@/types/GameSettings";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
+const STORAGE_KEY = "quickgame_state";
+
+interface PersistedState {
+    gameStarted: boolean;
+    scores: number[];
+    currentPlayer: number;
+    legStarter: number;
+    history: { player: number; score: number }[];
+    legsWon: number[];
+    legsHistory: { player: number; score: number }[][];
+    matchHistory: { player: number; score: number }[];
+    settings: GameSettings;
+}
+
 export default function Dartboard() {
     const { state } = useLocation();
     const settings = state as GameSettings;
-
     const orientation = useOrientation();
 
-    // -----------------------------
-    // 🎯 GAME STATE
-    // -----------------------------
-    const [scores, setScores] = useState(
-        settings.players.map(() => Number(settings.startScore))
-    );
+    // Laad opgeslagen state — enkel als de instellingen overeenkomen
+    const savedState: PersistedState | null = (() => {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return null;
+            const parsed: PersistedState = JSON.parse(raw);
+            // Controleer of het dezelfde match is (zelfde spelers + instellingen)
+            if (
+                parsed.settings.startScore === settings.startScore &&
+                parsed.settings.bestOf === settings.bestOf &&
+                JSON.stringify(parsed.settings.players) === JSON.stringify(settings.players)
+            ) {
+                return parsed;
+            }
+            return null;
+        } catch { return null; }
+    })();
 
-    const [currentPlayer, setCurrentPlayer] = useState(0);
-    const [legStarter, setLegStarter] = useState(0);
-    const [input, setInput] = useState("");
-    const [history, setHistory] = useState<
-        { player: number; score: number }[]
-    >([]);
-    const [legsWon, setLegsWon] = useState<number[]>([0, 0]);
-    const [gameStarted, setGameStarted] = useState(false);
-
-    // Check if playing against bot
     const isPlayingBot = settings.players.some(p => p.toLowerCase().includes('bot'));
 
-    // Auto-start if playing against bot
-    useEffect(() => {
-        if (isPlayingBot) {
-            setGameStarted(true);
-        }
-    }, [isPlayingBot]);
+    const [gameStarted, setGameStarted] = useState<boolean>(
+        savedState?.gameStarted ?? isPlayingBot
+    );
+    const [scores, setScores] = useState<number[]>(
+        savedState?.scores ?? settings.players.map(() => Number(settings.startScore))
+    );
+    const [currentPlayer, setCurrentPlayer] = useState<number>(savedState?.currentPlayer ?? 0);
+    const [legStarter, setLegStarter] = useState<number>(savedState?.legStarter ?? 0);
+    const [input, setInput] = useState("");
+    const [history, setHistory] = useState<{ player: number; score: number }[]>(savedState?.history ?? []);
+    const [legsWon, setLegsWon] = useState<number[]>(savedState?.legsWon ?? [0, 0]);
+    const [legsHistory, setLegsHistory] = useState<{ player: number; score: number }[][]>(savedState?.legsHistory ?? []);
+    const [matchHistory, setMatchHistory] = useState<{ player: number; score: number }[]>(savedState?.matchHistory ?? []);
 
-    // Start game with selected player
+    // Automatisch persisteren bij elke state wijziging
+    useEffect(() => {
+        if (!gameStarted) return;
+        try {
+            const state: PersistedState = {
+                gameStarted,
+                scores,
+                currentPlayer,
+                legStarter,
+                history,
+                legsWon,
+                legsHistory,
+                matchHistory,
+                settings,
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+    }, [gameStarted, scores, currentPlayer, legStarter, history, legsWon, legsHistory, matchHistory]);
+
     const handleStartGame = (startingPlayer: number) => {
         setCurrentPlayer(startingPlayer);
         setLegStarter(startingPlayer);
         setGameStarted(true);
     };
 
-    // -----------------------------
-    // STARTING PLAYER SELECTION
-    // -----------------------------
     if (!gameStarted && !isPlayingBot) {
         return (
             <div className="flex items-center justify-center min-h-screen bg-background">
                 <div className="text-center space-y-8 p-8 max-w-md w-full">
                     <div>
-                        <h1 className="text-4xl font-bold mb-2">
-                            {settings.players[0]}
-                        </h1>
+                        <h1 className="text-4xl font-bold mb-2">{settings.players[0]}</h1>
                         <p className="text-2xl text-muted-foreground">vs</p>
-                        <h1 className="text-4xl font-bold mt-2">
-                            {settings.players[1]}
-                        </h1>
+                        <h1 className="text-4xl font-bold mt-2">{settings.players[1]}</h1>
                     </div>
 
                     <div className="space-y-2 text-muted-foreground">
@@ -92,43 +124,34 @@ export default function Dartboard() {
         );
     }
 
-    // -----------------------------
-    // RENDER GAME
-    // -----------------------------
+    const sharedProps = {
+        settings,
+        scores,
+        currentPlayer,
+        legStarter,
+        setLegStarter,
+        input,
+        setInput,
+        setScores,
+        setCurrentPlayer,
+        history,
+        setHistory,
+        legsWon,
+        setLegsWon,
+        initialLegsHistory: legsHistory,
+        initialMatchHistory: matchHistory,
+        onStateChange: (newLegsHistory: any[][], newMatchHistory: any[]) => {
+            setLegsHistory(newLegsHistory);
+            setMatchHistory(newMatchHistory);
+        },
+    };
+
     return (
         <div className="w-full h-full">
             {orientation === "portrait" ? (
-                <PortraitView
-                    settings={settings}
-                    scores={scores}
-                    currentPlayer={currentPlayer}
-                    legStarter={legStarter}
-                    setLegStarter={setLegStarter}
-                    input={input}
-                    setInput={setInput}
-                    setScores={setScores}
-                    setCurrentPlayer={setCurrentPlayer}
-                    history={history}
-                    setHistory={setHistory}
-                    legsWon={legsWon}
-                    setLegsWon={setLegsWon}
-                />
+                <PortraitView {...sharedProps} />
             ) : (
-                <LandscapeView
-                    settings={settings}
-                    scores={scores}
-                    currentPlayer={currentPlayer}
-                    legStarter={legStarter}
-                    setLegStarter={setLegStarter}
-                    input={input}
-                    setInput={setInput}
-                    setScores={setScores}
-                    setCurrentPlayer={setCurrentPlayer}
-                    history={history}
-                    setHistory={setHistory}
-                    legsWon={legsWon}
-                    setLegsWon={setLegsWon}
-                />
+                <LandscapeView {...sharedProps} />
             )}
         </div>
     );
