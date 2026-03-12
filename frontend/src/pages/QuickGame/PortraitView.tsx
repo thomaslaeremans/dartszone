@@ -330,7 +330,10 @@ export default function PortraitView({
     }, [currentPlayer]);
 
     return (
-        <div className={`flex flex-col w-full max-w-full p-3 gap-3 ${fullscreen ? 'h-[100dvh]' : 'h-full'} relative overflow-x-hidden overflow-y-hidden`}>
+        <div
+            className={`flex flex-col w-full max-w-full p-3 gap-3 relative overflow-x-hidden overflow-y-hidden ${fullscreen ? 'h-[100dvh]' : ''}`}
+            style={fullscreen ? undefined : { height: 'calc(100dvh - 4rem)' }}
+        >
 
             {/* CHECKOUT MODAL */}
             {checkoutPending && (
