@@ -4,7 +4,6 @@ import { ArrowLeft, UserPlus, Info, GalleryHorizontalEnd, Network, Trophy } from
 import { Tabs, TabsList, TabsContent, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import TournamentInfo from "./TournamentInfo";
 import VisitorGroups from "./VisitorGroups";
 import VisitorKnockout from "./VisitorKnockout";
@@ -111,127 +110,138 @@ export default function TournamentDetailVisitor({ tournament }: TournamentDetail
     }
   };
 
-  const isKnockoutWide = activeTab === 'knockout' || activeTab === 'consolation';
-
   return (
     <div className="w-full min-w-0 overflow-x-hidden">
-      <div className="px-4 pt-6 pb-6 space-y-6 max-w-6xl mx-auto">
-      <div className="flex justify-between items-center">
-        <Button variant="ghost" onClick={() => navigate('/tournaments')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Terug
-        </Button>
-      </div>
-
-      <div className="flex justify-between items-start">
-        <div>
-          <h1 className="text-4xl font-bold mb-2">{localTournament.name}</h1>
-          {localTournament.description && (
-            <p className="text-muted-foreground">{localTournament.description}</p>
-          )}
-        </div>
-        {getStatusBadge(localTournament.status)}
-      </div>
-
-      {isRegistrationOpen && (
-        <div className={`flex justify-between items-center p-4 rounded border ${
-          isUserRegistered
-            ? 'bg-blue-100 border-blue-700 dark:bg-blue-950'
-            : 'bg-green-100 border-green-700 dark:bg-green-950'
-        }`}>
-          <div className="flex flex-col gap-1">
-            <h2 className="text-md font-semibold">
-              {isUserRegistered ? "Je bent ingeschreven!" : "De inschrijvingen zijn geopend"}
-            </h2>
-            <p className="text-sm">
-              {isUserRegistered
-                ? "Je bent succesvol ingeschreven voor dit toernooi"
-                : "Je kunt je voor dit toernooi inschrijven tot:"}
-            </p>
-            {!isUserRegistered && (
-              <p className="text-sm font-semibold">
-                {new Date(localTournament.registration_deadline_date + ' ' + localTournament.registration_deadline_time).toLocaleString("nl-NL", {
-                  day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
-                })}
-              </p>
-            )}
-          </div>
-          {isUserRegistered ? (
-            <Button onClick={handleUnregister} disabled={isRegistering}>
-              {isRegistering ? "Bezig..." : "Uitschrijven"}
-            </Button>
-          ) : (
-            <Button onClick={handleRegister} disabled={isRegistering}>
-              <UserPlus className="mr-2 h-4 w-4" />
-              {isRegistering ? "Bezig..." : "Inschrijven"}
-            </Button>
-          )}
-        </div>
-      )}
-
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="hidden md:inline-flex">
-          {tabs.map(tab => (
-            <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
-              {tab.icon}
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
 
-        <div className="md:hidden">
-          <Select value={activeTab} onValueChange={setActiveTab}>
-            <SelectTrigger className="w-full [&>span]:whitespace-normal [&>span]:truncate">
-              <SelectValue>
-                <div className="flex items-center gap-2">
-                  {tabs.find(t => t.value === activeTab)?.icon}
-                  {tabs.find(t => t.value === activeTab)?.label}
+        {/* White header */}
+        <div className="bg-background shadow-sm">
+          <div className="max-w-6xl mx-auto px-6 pt-6 pb-4 space-y-4">
+
+            <Button variant="ghost" onClick={() => navigate('/tournaments')}>
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Terug
+            </Button>
+
+            <div className="flex justify-between items-start">
+              <div>
+                <h1 className="text-4xl font-bold mb-1">{localTournament.name}</h1>
+                {localTournament.description && (
+                  <p className="text-muted-foreground">{localTournament.description}</p>
+                )}
+              </div>
+              {getStatusBadge(localTournament.status)}
+            </div>
+
+            {isRegistrationOpen && (
+              <div className={`flex justify-between items-center p-4 rounded border ${
+                isUserRegistered
+                  ? 'bg-blue-100 border-blue-700 dark:bg-blue-950'
+                  : 'bg-green-100 border-green-700 dark:bg-green-950'
+              }`}>
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-md font-semibold">
+                    {isUserRegistered ? "Je bent ingeschreven!" : "De inschrijvingen zijn geopend"}
+                  </h2>
+                  <p className="text-sm">
+                    {isUserRegistered
+                      ? "Je bent succesvol ingeschreven voor dit toernooi"
+                      : "Je kunt je voor dit toernooi inschrijven tot:"}
+                  </p>
+                  {!isUserRegistered && (
+                    <p className="text-sm font-semibold">
+                      {new Date(localTournament.registration_deadline_date + ' ' + localTournament.registration_deadline_time).toLocaleString("nl-NL", {
+                        day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
+                      })}
+                    </p>
+                  )}
                 </div>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
+                {isUserRegistered ? (
+                  <Button onClick={handleUnregister} disabled={isRegistering}>
+                    {isRegistering ? "Bezig..." : "Uitschrijven"}
+                  </Button>
+                ) : (
+                  <Button onClick={handleRegister} disabled={isRegistering}>
+                    <UserPlus className="mr-2 h-4 w-4" />
+                    {isRegistering ? "Bezig..." : "Inschrijven"}
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {/* Tabs — desktop */}
+            <TabsList className="hidden md:inline-flex">
               {tabs.map(tab => (
-                <SelectItem key={tab.value} value={tab.value}>
-                  <div className="flex items-center gap-2">
-                    {tab.icon}
-                    {tab.label}
-                  </div>
-                </SelectItem>
+                <TabsTrigger key={tab.value} value={tab.value} className="gap-2">
+                  {tab.icon}
+                  {tab.label}
+                </TabsTrigger>
               ))}
-            </SelectContent>
-          </Select>
+            </TabsList>
+
+            {/* Tabs — mobile */}
+            <div className="md:hidden">
+              <Select value={activeTab} onValueChange={setActiveTab}>
+                <SelectTrigger className="w-full [&>span]:whitespace-normal [&>span]:truncate">
+                  <SelectValue>
+                    <div className="flex items-center gap-2">
+                      {tabs.find(t => t.value === activeTab)?.icon}
+                      {tabs.find(t => t.value === activeTab)?.label}
+                    </div>
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {tabs.map(tab => (
+                    <SelectItem key={tab.value} value={tab.value}>
+                      <div className="flex items-center gap-2">
+                        {tab.icon}
+                        {tab.label}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+          </div>
         </div>
 
-        <Separator className="mt-2" />
+        {/* Grey content area */}
+        <div className="bg-sidebar/30 dark:bg-sidebar/80 min-h-screen">
+          <div className="max-w-6xl mx-auto px-6 py-6">
 
-        <TabsContent value="info">
-          <TournamentInfo tournament={localTournament} />
-        </TabsContent>
+            <TabsContent value="info">
+              <TournamentInfo tournament={localTournament} />
+            </TabsContent>
 
-        {isOngoing && localTournament.has_group_stage && (
-          <TabsContent value="groups">
-            <VisitorGroups tournament={localTournament} />
-          </TabsContent>
-        )}
+            {isOngoing && localTournament.has_group_stage && (
+              <TabsContent value="groups">
+                <VisitorGroups tournament={localTournament} />
+              </TabsContent>
+            )}
 
-        {isOngoing && (
-          <TabsContent value="knockout" className="mt-2 px-0">
-            <VisitorKnockout tournament={localTournament} bracketType="main" />
-          </TabsContent>
-        )}
+            {isOngoing && (
+              <TabsContent value="knockout" className="mt-0 px-0">
+                <VisitorKnockout tournament={localTournament} bracketType="main" />
+              </TabsContent>
+            )}
 
-        {isOngoing && localTournament.has_consolation_knockout && (
-          <TabsContent value="consolation" className="mt-2 px-0">
-            <VisitorKnockout tournament={localTournament} bracketType="consolation" />
-          </TabsContent>
-        )}
-        {localTournament.status === 'completed' && (
-          <TabsContent value="results">
-            <TournamentResults tournamentId={localTournament.id} />
-          </TabsContent>
-        )}
+            {isOngoing && localTournament.has_consolation_knockout && (
+              <TabsContent value="consolation" className="mt-0 px-0">
+                <VisitorKnockout tournament={localTournament} bracketType="consolation" />
+              </TabsContent>
+            )}
+
+            {localTournament.status === 'completed' && (
+              <TabsContent value="results">
+                <TournamentResults tournamentId={localTournament.id} />
+              </TabsContent>
+            )}
+
+          </div>
+        </div>
+
       </Tabs>
-      </div>
     </div>
   );
 }

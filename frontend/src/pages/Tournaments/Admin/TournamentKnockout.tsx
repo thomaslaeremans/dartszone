@@ -1,7 +1,6 @@
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { useState, useRef } from "react";
+import { Trophy, Settings, Edit } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Trophy, Edit, Check, Settings } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,22 +31,30 @@ interface TournamentKnockoutProps {
   onUpdate?: () => void;
 }
 
-const CARD_HEIGHT = 68;
-const CARD_GAP = 16;
-const HEADER_HEIGHT = 56;
-const COL_WIDTH = 220;
-const COL_GAP = 32;
+const ROW_HEIGHT = 44;
+const CARD_HEIGHT = ROW_HEIGHT * 2 + 1;
+const SLOT_GAP = 24;
+const COL_WIDTH = 240;
+const COL_GAP = 56;
+const HEADER_HEIGHT = 40;
+
+function PlayerAvatar({ name }: { name: string }) {
+  const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <div className="w-7 h-7 rounded-full bg-red-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+      {initials}
+    </div>
+  );
+}
 
 export default function TournamentKnockout({ tournament, bracketType, isOwner = false, onUpdate }: TournamentKnockoutProps) {
   const { toast } = useToast();
 
-  // Score dialog
   const [selectedMatch, setSelectedMatch] = useState<KnockoutMatch | null>(null);
   const [player1Score, setPlayer1Score] = useState(0);
   const [player2Score, setPlayer2Score] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Round settings dialog
   const [selectedRound, setSelectedRound] = useState<{ round: number; legs: number } | null>(null);
   const [roundLegs, setRoundLegs] = useState(3);
   const [customLegs, setCustomLegs] = useState("");
@@ -63,8 +70,9 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
 
   const rounds = Object.keys(matchesByRound).map(Number).sort((a, b) => b - a);
   const maxRound = rounds[0] ?? 1;
-  const minRound = rounds[rounds.length - 1] ?? 1;
+  const minRound = 1;
   const firstRoundSlotCount = Math.pow(2, maxRound - 1);
+  const allRounds = Array.from({ length: maxRound }, (_, i) => maxRound - i);
 
   const getRoundName = (round: number) => {
     if (round === 1) return 'Finale';
@@ -75,7 +83,6 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     return `Ronde ${round}`;
   };
 
-  // Score dialog handlers
   const handleOpenScoreDialog = (match: KnockoutMatch) => {
     setSelectedMatch(match);
     setPlayer1Score(match.player1_legs_won || 0);
@@ -100,7 +107,6 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
     } finally { setIsSaving(false); }
   };
 
-  // Round settings handlers
   const handleOpenRoundDialog = (round: number, legs: number) => {
     setSelectedRound({ round, legs });
     const presets = [1, 3, 5, 7];
@@ -123,6 +129,24 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
       toast({ title: "Fout bij opslaan", description: error.response?.data?.message || "Er is iets misgegaan", variant: "destructive" });
     } finally { setIsSavingRound(false); }
   };
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const isDragging = useRef(false);
+  const startX = useRef(0);
+  const scrollLeft = useRef(0);
+
+  const onMouseDown = (e: React.MouseEvent) => {
+    isDragging.current = true;
+    startX.current = e.pageX - (scrollRef.current?.offsetLeft ?? 0);
+    scrollLeft.current = scrollRef.current?.scrollLeft ?? 0;
+  };
+  const onMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging.current || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    scrollRef.current.scrollLeft = scrollLeft.current - (x - startX.current);
+  };
+  const onMouseUp = () => { isDragging.current = false; };
 
   if (matches.length === 0) {
     return (
@@ -159,102 +183,188 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
 
   const getSlotCenterY = (round: number, position: number) => {
     const slotsInRound = getSlotsForRound(round);
-    const slotHeight = (totalSlots / slotsInRound) * (CARD_HEIGHT + CARD_GAP);
+    const slotHeight = (totalSlots / slotsInRound) * (CARD_HEIGHT + SLOT_GAP);
     return position * slotHeight + slotHeight / 2;
   };
 
-  const totalHeight = totalSlots * (CARD_HEIGHT + CARD_GAP) - CARD_GAP;
+  const totalHeight = totalSlots * (CARD_HEIGHT + SLOT_GAP) - SLOT_GAP;
 
-  const renderMatchCard = (match: KnockoutMatch, top: number) => (
-    <div
-      key={match.id}
-      className="absolute border rounded-lg overflow-hidden bg-background"
-      style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
-    >
-      <div className={`flex items-center justify-between border-b ${
-        match.winner?.id === match.player1?.id
-          ? 'bg-green-100 border-green-300 dark:bg-green-950 dark:border-green-700'
-          : ''
-      }`} style={{ height: CARD_HEIGHT / 2 }}>
-        <div className="flex items-center gap-1.5 min-w-0 px-3 flex-1">
-          <span className="font-medium text-sm truncate min-w-0">{match.player1?.name || 'TBD'}</span>
-          {match.status === 'completed' && match.player1_average != null && (
-            <span className="text-xs text-muted-foreground shrink-0">{Number(match.player1_average).toFixed(2)}</span>
-          )}
-        </div>
-        {match.status === 'completed' && match.player1 && (
-          <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player1_legs_won}</span>
+  const renderPlayerRow = (
+    name: string | undefined,
+    legsWon: number | undefined,
+    average: number | null | undefined,
+    isWinner: boolean,
+    isLoser: boolean,
+    isCompleted: boolean,
+    isTop: boolean,
+  ) => {
+    const isEmpty = !name;
+    return (
+      <div
+        className={`flex items-center gap-2.5 px-3 transition-all
+          ${isEmpty
+            ? 'bg-red-50 dark:bg-red-950/40'
+            : isWinner
+            ? 'bg-green-50 dark:bg-green-950/40'
+            : isLoser
+            ? 'bg-red-50 dark:bg-red-950/30'
+            : 'bg-white dark:bg-zinc-800'
+          }
+          ${isTop ? 'rounded-t-2xl' : 'rounded-b-2xl'}
+        `}
+        style={{ height: ROW_HEIGHT }}
+      >
+        {isEmpty ? (
+          <div className="w-full h-4 rounded-full bg-red-100 dark:bg-red-900/40" />
+        ) : (
+          <>
+            <PlayerAvatar name={name} />
+            <span className={`flex-1 text-sm truncate font-medium ${
+              isWinner ? 'text-green-700 dark:text-green-400 font-semibold' :
+              isLoser ? 'text-red-600 dark:text-red-400' :
+              'text-foreground'
+            }`}>
+              {name}
+            </span>
+            {isCompleted && average != null && (
+              <span className="text-xs text-muted-foreground tabular-nums shrink-0">{Number(average).toFixed(1)}</span>
+            )}
+            {isCompleted && legsWon !== undefined && (
+              <span className={`text-sm font-black tabular-nums w-5 text-right shrink-0 ${
+                isWinner ? 'text-green-600 dark:text-green-400' :
+                isLoser ? 'text-red-500 dark:text-red-400' :
+                'text-muted-foreground'
+              }`}>
+                {legsWon}
+              </span>
+            )}
+            {isWinner && <div className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-400 shrink-0" />}
+            {isLoser && <div className="w-2 h-2 rounded-full bg-red-500 dark:bg-red-400 shrink-0" />}
+          </>
         )}
       </div>
-      <div className={`flex items-center justify-between ${
-        match.winner?.id === match.player2?.id ? 'bg-green-100 dark:bg-green-950' : ''
-      }`} style={{ height: CARD_HEIGHT / 2 }}>
-        <div className="flex items-center gap-1.5 min-w-0 px-3 flex-1">
-          <span className="font-medium text-sm truncate min-w-0">{match.player2?.name || 'TBD'}</span>
-          {match.status === 'completed' && match.player2_average != null && (
-            <span className="text-xs text-muted-foreground shrink-0">{Number(match.player2_average).toFixed(2)}</span>
-          )}
-        </div>
-        {match.status === 'completed' && match.player2 && (
-          <span className="font-bold bg-sidebar text-foreground py-1 px-3 shrink-0 h-full flex items-center">{match.player2_legs_won}</span>
-        )}
-      </div>
-      {isOwner && match.player1 && match.player2 && (
-        <button
-          onClick={() => handleOpenScoreDialog(match)}
-          className="absolute flex items-center justify-center gap-1 text-[11px] font-medium bg-muted hover:bg-red-600 hover:text-white text-muted-foreground transition-colors border border-border rounded-full shadow-sm z-10"
-          style={{ width: 52, height: 20, top: CARD_HEIGHT / 2 - 10, right: 6 }}
+    );
+  };
+
+  const renderMatchCard = (match: KnockoutMatch, top: number) => {
+    const p1Won = match.winner?.id === match.player1?.id;
+    const p2Won = match.winner?.id === match.player2?.id;
+    const isCompleted = match.status === 'completed';
+    const canScore = isOwner && match.player1 && match.player2;
+
+    return (
+      <div
+        key={match.id}
+        className="absolute"
+        style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
+      >
+        <div
+          className="w-full h-full rounded-2xl overflow-hidden bg-border dark:bg-zinc-700"
+          style={{
+            boxShadow: '0 1px 6px rgba(0,0,0,0.08)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1,
+          }}
         >
-          <Edit className="h-2.5 w-2.5" /> Score
-        </button>
-      )}
-    </div>
-  );
+          {renderPlayerRow(match.player1?.name, match.player1_legs_won, match.player1_average, p1Won, isCompleted && !p1Won, isCompleted, true)}
+          {renderPlayerRow(match.player2?.name, match.player2_legs_won, match.player2_average, p2Won, isCompleted && !p2Won, isCompleted, false)}
+        </div>
+
+        {/* Score knop — zweeft over de kaart op de middenlijn */}
+        {canScore && (
+          <button
+            onClick={() => handleOpenScoreDialog(match)}
+            className="absolute flex items-center justify-center gap-1 text-[11px] font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors rounded-full shadow-md z-10"
+            style={{ width: 54, height: 22, top: CARD_HEIGHT / 2 - 11, right: -6 }}
+            title="Score ingeven"
+          >
+            <Edit className="h-2.5 w-2.5" /> Score
+          </button>
+        )}
+      </div>
+    );
+  };
 
   const renderByeCard = (bye: { position: number; playerName: string }, top: number) => (
     <div
       key={`bye-${bye.position}`}
-      className="absolute border border-dashed rounded-lg overflow-hidden opacity-70 bg-background"
+      className="absolute"
       style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
     >
-      <div className="flex items-center justify-between h-[50%] px-3 bg-blue-50 dark:bg-blue-950 border-b border-blue-200 dark:border-blue-700">
-        <span className="font-medium text-sm text-blue-700 dark:text-white truncate min-w-0">{bye.playerName}</span>
-        <Badge variant="outline" className="text-xs bg-blue-50 text-blue-600 border-blue-200 ml-2 shrink-0">Bye</Badge>
+      <div
+        className="w-full h-full rounded-2xl overflow-hidden bg-border dark:bg-zinc-700"
+        style={{
+          boxShadow: '0 1px 6px rgba(0,0,0,0.08)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1,
+        }}
+      >
+        <div className="flex items-center gap-2.5 px-3 bg-white dark:bg-zinc-800 rounded-t-2xl" style={{ height: ROW_HEIGHT }}>
+          <PlayerAvatar name={bye.playerName} />
+          <span className="flex-1 text-sm font-medium truncate">{bye.playerName}</span>
+          <span className="text-xs text-blue-500 dark:text-blue-400 font-semibold shrink-0">Bye</span>
+        </div>
+        <div className="flex items-center px-3 bg-blue-50 dark:bg-blue-950/40 rounded-b-2xl" style={{ height: ROW_HEIGHT }}>
+          <div className="w-full h-4 rounded-full bg-blue-100 dark:bg-blue-900/60" />
+        </div>
       </div>
-      <div className="flex items-center h-[50%] px-3">
-        <span className="text-sm text-muted-foreground">Bye</span>
+    </div>
+  );
+
+  const renderEmptyCard = (key: string, top: number) => (
+    <div
+      key={key}
+      className="absolute"
+      style={{ top, left: 0, width: COL_WIDTH, height: CARD_HEIGHT }}
+    >
+      <div
+        className="w-full h-full rounded-2xl overflow-hidden bg-border dark:bg-zinc-700"
+        style={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+      >
+        <div className="flex items-center px-4 bg-red-50 dark:bg-red-950/30 rounded-t-2xl" style={{ height: ROW_HEIGHT }}>
+          <div className="w-3/4 h-4 rounded-full bg-red-100 dark:bg-red-900/40" />
+        </div>
+        <div className="flex items-center px-4 bg-red-50 dark:bg-red-950/30 rounded-b-2xl" style={{ height: ROW_HEIGHT }}>
+          <div className="w-2/3 h-4 rounded-full bg-red-100 dark:bg-red-900/40" />
+        </div>
       </div>
     </div>
   );
 
   const renderConnectors = (round: number) => {
     if (round === minRound) return null;
-    const slotsInRound = getSlotsForRound(round);
     const nextRound = round - 1;
+    const slotsInRound = getSlotsForRound(round);
     const lines: JSX.Element[] = [];
+    const r = 10;
 
     for (let pos = 0; pos < slotsInRound; pos += 2) {
-      const topCardCenter = getSlotCenterY(round, pos);
-      const bottomCardCenter = getSlotCenterY(round, pos + 1);
-      const nextPos = Math.floor(pos / 2);
-      const nextCardCenter = getSlotCenterY(nextRound, nextPos);
-      const midX = COL_GAP / 2;
-      const midY = (topCardCenter + bottomCardCenter) / 2;
+      const topY = getSlotCenterY(round, pos);
+      const bottomY = getSlotCenterY(round, pos + 1);
+      const nextY = getSlotCenterY(nextRound, Math.floor(pos / 2));
+      const midX = COL_GAP * 0.5;
+      const midY = (topY + bottomY) / 2;
+
+      const topPath = `M 0 ${topY} H ${midX - r} Q ${midX} ${topY} ${midX} ${topY + r} V ${midY}`;
+      const bottomPath = `M 0 ${bottomY} H ${midX - r} Q ${midX} ${bottomY} ${midX} ${bottomY - r} V ${midY}`;
+      const rightPath = `M ${midX} ${midY} V ${nextY > midY ? nextY - r : nextY + r} Q ${midX} ${nextY} ${midX + r} ${nextY} H ${COL_GAP}`;
 
       lines.push(
-        <g key={`connector-${round}-${pos}`}>
-          <line x1={0} y1={topCardCenter} x2={midX} y2={topCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
-          <line x1={0} y1={bottomCardCenter} x2={midX} y2={bottomCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
-          <line x1={midX} y1={topCardCenter} x2={midX} y2={bottomCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
-          <line x1={midX} y1={midY} x2={COL_GAP} y2={nextCardCenter} stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} />
+        <g key={`c-${round}-${pos}`}>
+          <path d={topPath} fill="none" stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} strokeLinecap="round" />
+          <path d={bottomPath} fill="none" stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} strokeLinecap="round" />
+          <path d={rightPath} fill="none" stroke="currentColor" strokeWidth={1.5} strokeOpacity={0.3} strokeLinecap="round" />
         </g>
       );
     }
 
     return (
       <svg
+        key={`svg-${round}`}
         style={{ position: 'absolute', left: COL_WIDTH, top: HEADER_HEIGHT, width: COL_GAP, height: totalHeight, overflow: 'visible' }}
-        className="text-foreground"
+        className="text-muted-foreground"
       >
         {lines}
       </svg>
@@ -263,46 +373,54 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
 
   return (
     <div className="pt-4">
-      <div className="overflow-x-auto" style={{ WebkitOverflowScrolling: 'touch' }}>
-        <div className="relative pb-4" style={{ width: rounds.length * (COL_WIDTH + COL_GAP) - COL_GAP, minWidth: 'max-content' }}>
-          {rounds.map((round, colIndex) => {
+      <div
+        ref={scrollRef}
+        className="overflow-x-auto cursor-grab active:cursor-grabbing select-none"
+        style={{ WebkitOverflowScrolling: 'touch' }}
+        onMouseDown={onMouseDown}
+        onMouseMove={onMouseMove}
+        onMouseUp={onMouseUp}
+        onMouseLeave={onMouseUp}
+      >
+        <div
+          className="relative pb-8 pt-2 px-4"
+          style={{ width: allRounds.length * (COL_WIDTH + COL_GAP) - COL_GAP + 32, minWidth: 'max-content' }}
+        >
+          {allRounds.map((round, colIndex) => {
             const roundMatches = matchesByRound[round] ?? [];
-            const total = roundMatches.length;
-            const completed = roundMatches.filter(m => m.status === 'completed').length;
-            const allDone = total > 0 && completed === total;
+            const slotsInRound = getSlotsForRound(round);
+            const left = colIndex * (COL_WIDTH + COL_GAP);
             const sampleMatch = roundMatches[0];
             const legs = sampleMatch?.legs ?? 3;
             const startScore = sampleMatch?.start_score ?? 501;
-            const slotsInRound = getSlotsForRound(round);
-            const left = colIndex * (COL_WIDTH + COL_GAP);
 
             return (
-              <div key={round} style={{ position: 'absolute', left, top: 0, width: COL_WIDTH }}>
-                <div
-                  className={`flex items-center justify-between px-3 py-2 border-b-2 border-red-600 rounded-t-lg ${allDone ? 'bg-green-600 text-white' : 'bg-muted/50'}`}
-                  style={{ height: HEADER_HEIGHT }}
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm">{getRoundName(round)}</span>
-                      <span className={`text-xs ${allDone ? 'text-white/70' : 'text-muted-foreground'}`}>{completed}/{total}</span>
-                    </div>
-                    <span className={`text-xs ${allDone ? 'text-white/70' : 'text-muted-foreground'}`}>Best of {legs} legs ({startScore})</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isOwner && !allDone && (
+              <div key={round} style={{ position: 'absolute', left: left + 16, top: 0, width: COL_WIDTH }}>
+
+                {/* Round header */}
+                <div className="flex items-center justify-between mb-3" style={{ height: HEADER_HEIGHT }}>
+                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                    {getRoundName(round)}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {roundMatches.length > 0 && (
+                      <span className="text-xs text-muted-foreground">
+                        BO{legs} · {startScore}
+                      </span>
+                    )}
+                    {isOwner && (
                       <button
                         onClick={() => handleOpenRoundDialog(round, legs)}
-                        className="w-6 h-6 rounded flex items-center justify-center bg-white/10 hover:bg-white/20 transition-colors"
+                        className="flex items-center gap-1 px-2 h-6 rounded-lg text-xs font-medium bg-muted hover:bg-red-600 hover:text-white text-muted-foreground transition-colors border border-border"
                         title="Ronde instellingen aanpassen"
                       >
-                        <Settings className="w-3.5 h-3.5" />
+                        <Settings className="w-3 h-3" /> Instellingen
                       </button>
                     )}
-                    {allDone && <div className="w-6 h-6 rounded bg-white/20 flex items-center justify-center"><Check className="w-4 h-4 text-white" /></div>}
                   </div>
                 </div>
 
+                {/* Cards */}
                 <div className="relative" style={{ height: totalHeight }}>
                   {Array.from({ length: slotsInRound }).map((_, position) => {
                     const centerY = getSlotCenterY(round, position);
@@ -313,11 +431,11 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
                       if (match) return renderMatchCard(match, top);
                       const bye = byeCards.find(b => b.position === position);
                       if (bye) return renderByeCard(bye, top);
-                      return null;
+                      return renderEmptyCard(`empty-${round}-${position}`, top);
                     } else {
                       const match = roundMatches.find(m => m.position === position);
                       if (match) return renderMatchCard(match, top);
-                      return null;
+                      return renderEmptyCard(`empty-${round}-${position}`, top);
                     }
                   })}
                 </div>
@@ -326,7 +444,8 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
               </div>
             );
           })}
-          <div style={{ height: totalHeight + HEADER_HEIGHT, width: rounds.length * (COL_WIDTH + COL_GAP) - COL_GAP }} />
+
+          <div style={{ height: totalHeight + HEADER_HEIGHT + 16, width: allRounds.length * (COL_WIDTH + COL_GAP) }} />
         </div>
       </div>
 
@@ -346,15 +465,20 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
               <Label htmlFor="player2">{selectedMatch?.player2?.name}</Label>
               <Input id="player2" type="number" min="0" value={player2Score} onChange={(e) => setPlayer2Score(parseInt(e.target.value) || 0)} />
             </div>
-            {player1Score === player2Score && player1Score > 0 && <p className="text-sm text-destructive">Er moet een winnaar zijn</p>}
+            {player1Score === player2Score && player1Score > 0 && (
+              <p className="text-sm text-destructive">Er moet een winnaar zijn</p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={handleCloseScoreDialog}>Annuleren</Button>
-            <Button onClick={handleSaveScore} disabled={isSaving || player1Score === player2Score}>{isSaving ? 'Bezig...' : 'Opslaan'}</Button>
+            <Button onClick={handleSaveScore} disabled={isSaving || player1Score === player2Score}>
+              {isSaving ? 'Bezig...' : 'Opslaan'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Round settings dialog */}
       <Dialog open={!!selectedRound} onOpenChange={(open) => !open && handleCloseRoundDialog()}>
         <DialogContent>
           <DialogHeader>
@@ -371,7 +495,7 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
                     onClick={() => { setRoundLegs(n); setCustomLegs(""); }}
                     className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${
                       roundLegs === n
-                        ? 'bg-red-700 text-white border-transparent'
+                        ? 'bg-red-600 text-white border-transparent'
                         : 'bg-secondary border-transparent hover:border-primary/50'
                     }`}
                   >
@@ -382,7 +506,7 @@ export default function TournamentKnockout({ tournament, bracketType, isOwner = 
                   onClick={() => setRoundLegs(-1)}
                   className={`flex-1 py-2 rounded-lg text-sm font-bold border transition-all ${
                     roundLegs === -1
-                      ? 'bg-red-700 text-white border-transparent'
+                      ? 'bg-red-600 text-white border-transparent'
                       : 'bg-secondary border-transparent hover:border-primary/50'
                   }`}
                 >

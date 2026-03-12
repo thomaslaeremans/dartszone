@@ -82,7 +82,7 @@ export default function TournamentInfo({ tournament }: TournamentInfoProps) {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
                 {/* Toernooi info */}
-                <div className="rounded-xl border border-border overflow-hidden">
+                <div className="rounded-xl border border-border overflow-hidden bg-background">
                     <div className="flex items-center gap-3 px-5 py-4 bg-muted/60 border-b border-border">
                         <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
                             <Trophy className="w-4 h-4 text-white" />
@@ -103,7 +103,7 @@ export default function TournamentInfo({ tournament }: TournamentInfoProps) {
                 </div>
 
                 {/* Locatie */}
-                <div className="rounded-xl border border-border overflow-hidden">
+                <div className="rounded-xl border border-border overflow-hidden bg-background">
                     <div className="flex items-center gap-3 px-5 py-4 bg-muted/60 border-b border-border">
                         <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">
                             <MapPin className="w-4 h-4 text-white" />
@@ -128,7 +128,7 @@ export default function TournamentInfo({ tournament }: TournamentInfoProps) {
             </div>
 
             {/* Deelnemers */}
-            <div className="rounded-xl border border-border overflow-hidden">
+            <div className="rounded-xl border border-border overflow-hidden bg-background">
                 <div className="flex items-center justify-between px-5 py-4 bg-muted/60 border-b border-border">
                     <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center shrink-0">

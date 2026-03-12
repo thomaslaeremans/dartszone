@@ -48,6 +48,17 @@ interface TournamentMatchesProps {
   onUpdate?: () => void;
 }
 
+function PlayerAvatar({ name }: { name: string }) {
+  const initials = name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
+  return (
+    <div className="w-7 h-7 rounded-full bg-red-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+      {initials}
+    </div>
+  );
+}
+
+const ROW_HEIGHT = 44;
+
 export default function TournamentMatches({ tournament, isOwner = false, onUpdate }: TournamentMatchesProps) {
   const { toast } = useToast();
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
@@ -199,8 +210,6 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
                   <Trophy className="w-4 h-4 text-amber-500" />
                   <span className="font-semibold text-sm">Klassement</span>
                 </div>
-
-                {/* Header row */}
                 <div className="flex items-center px-4 py-2 text-xs text-muted-foreground">
                   <span className="w-7 text-center">#</span>
                   <span className="flex-1 min-w-0">Speler</span>
@@ -210,7 +219,6 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
                   <span className="w-10 text-center"><TrendingUp className="w-3 h-3 inline" /></span>
                   <span className="w-10 text-center">Ptn</span>
                 </div>
-
                 {standings.length === 0 ? (
                   <p className="text-sm text-muted-foreground px-5 py-4">Nog geen afgelopen wedstrijden</p>
                 ) : (
@@ -238,7 +246,7 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
                 )}
               </div>
 
-              {/* Wedstrijden */}
+              {/* Wedstrijden — pill card style */}
               <div>
                 <div className="flex items-center gap-2 px-5 py-3 border-b border-border">
                   <Swords className="w-4 h-4 text-red-500" />
@@ -247,53 +255,109 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
                 {!group.matches || group.matches.length === 0 ? (
                   <p className="text-sm text-muted-foreground px-5 py-4">Geen wedstrijden in deze groep</p>
                 ) : (
-                  <div className="space-y-1 px-3 pb-3 pt-2 max-h-[400px] overflow-y-auto">
-                    {group.matches.map((match, idx) => {
+                  <div className="space-y-2 px-3 pb-3 pt-2 max-h-[420px] overflow-y-auto">
+                    {group.matches.map((match) => {
                       const isCompleted = match.status === 'completed';
+                      const isInProgress = match.status === 'in_progress';
                       const p1Won = match.winner?.id === match.player1.id;
                       const p2Won = match.winner?.id === match.player2.id;
+                      const p1Loser = isCompleted && !p1Won;
+                      const p2Loser = isCompleted && !p2Won;
+
                       return (
-                        <div key={match.id} className={`flex items-center gap-2 px-2 py-2 rounded-lg ${idx % 2 !== 0 ? 'bg-muted/30' : 'hover:bg-muted/20'}`}>
-                          {/* Match number */}
-                          <span className="w-6 h-6 rounded bg-muted flex items-center justify-center text-xs font-bold text-muted-foreground shrink-0">{match.match_number}</span>
-
-                          {/* Players + scores */}
-                          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span className={`text-sm truncate ${isCompleted ? p1Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>{match.player1.name}</span>
-                                {isCompleted && match.player1_average != null && (
-                                  <span className="text-xs text-muted-foreground shrink-0">{Number(match.player1_average).toFixed(2)}</span>
-                                )}
-                              </div>
-                              {isCompleted && <span className={`text-sm font-bold shrink-0 ${p1Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>{match.player1_legs_won}</span>}
+                        <div key={match.id} className="relative">
+                          <div
+                            className="w-full rounded-2xl overflow-hidden bg-border dark:bg-zinc-700"
+                            style={{
+                              boxShadow: '0 1px 6px rgba(0,0,0,0.08)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 1,
+                            }}
+                          >
+                            {/* Player 1 */}
+                            <div
+                              className={`flex items-center gap-2.5 px-3 rounded-t-2xl transition-all ${
+                                p1Won ? 'bg-green-50 dark:bg-green-950/40' :
+                                p1Loser ? 'bg-red-50 dark:bg-red-950/30' :
+                                'bg-white dark:bg-zinc-800'
+                              }`}
+                              style={{ height: ROW_HEIGHT }}
+                            >
+                              <PlayerAvatar name={match.player1.name} />
+                              <span className={`flex-1 text-sm truncate font-medium ${
+                                p1Won ? 'text-green-700 dark:text-green-400 font-semibold' :
+                                p1Loser ? 'text-red-600 dark:text-red-400' :
+                                'text-foreground'
+                              }`}>
+                                {match.player1.name}
+                              </span>
+                              {isInProgress && (
+                                <span className="flex items-center gap-1 text-xs text-blue-500 shrink-0">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                                  Live
+                                </span>
+                              )}
+                              {isCompleted && match.player1_average != null && (
+                                <span className="text-xs text-muted-foreground tabular-nums shrink-0">{Number(match.player1_average).toFixed(1)}</span>
+                              )}
+                              {isCompleted && (
+                                <span className={`text-sm font-black tabular-nums w-5 text-right shrink-0 ${
+                                  p1Won ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'
+                                }`}>
+                                  {match.player1_legs_won}
+                                </span>
+                              )}
+                              {p1Won && <div className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-400 shrink-0" />}
+                              {p1Loser && <div className="w-2 h-2 rounded-full bg-red-500 dark:bg-red-400 shrink-0" />}
                             </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 min-w-0">
-                                <span className={`text-sm truncate ${isCompleted ? p2Won ? 'font-bold text-foreground' : 'text-muted-foreground' : 'text-foreground'}`}>{match.player2.name}</span>
-                                {isCompleted && match.player2_average != null && (
-                                  <span className="text-xs text-muted-foreground shrink-0">{Number(match.player2_average).toFixed(2)}</span>
-                                )}
-                              </div>
-                              {isCompleted && <span className={`text-sm font-bold shrink-0 ${p2Won ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}`}>{match.player2_legs_won}</span>}
+
+                            {/* Player 2 */}
+                            <div
+                              className={`flex items-center gap-2.5 px-3 rounded-b-2xl transition-all ${
+                                p2Won ? 'bg-green-50 dark:bg-green-950/40' :
+                                p2Loser ? 'bg-red-50 dark:bg-red-950/30' :
+                                'bg-white dark:bg-zinc-800'
+                              }`}
+                              style={{ height: ROW_HEIGHT }}
+                            >
+                              <PlayerAvatar name={match.player2.name} />
+                              <span className={`flex-1 text-sm truncate font-medium ${
+                                p2Won ? 'text-green-700 dark:text-green-400 font-semibold' :
+                                p2Loser ? 'text-red-600 dark:text-red-400' :
+                                'text-foreground'
+                              }`}>
+                                {match.player2.name}
+                              </span>
+                              {!isCompleted && !isInProgress && (
+                                <span className="text-xs text-muted-foreground shrink-0">Gepland</span>
+                              )}
+                              {isCompleted && match.player2_average != null && (
+                                <span className="text-xs text-muted-foreground tabular-nums shrink-0">{Number(match.player2_average).toFixed(1)}</span>
+                              )}
+                              {isCompleted && (
+                                <span className={`text-sm font-black tabular-nums w-5 text-right shrink-0 ${
+                                  p2Won ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'
+                                }`}>
+                                  {match.player2_legs_won}
+                                </span>
+                              )}
+                              {p2Won && <div className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-400 shrink-0" />}
+                              {p2Loser && <div className="w-2 h-2 rounded-full bg-red-500 dark:bg-red-400 shrink-0" />}
                             </div>
                           </div>
 
-                          {/* Status + edit */}
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Badge className={`text-xs ${
-                              isCompleted ? 'bg-green-100 text-green-700 border border-green-600 dark:bg-green-950 dark:text-green-400'
-                              : match.status === 'in_progress' ? 'bg-blue-100 text-blue-700 border border-blue-600 dark:bg-blue-950 dark:text-blue-400'
-                              : 'bg-muted text-muted-foreground border'
-                            }`}>
-                              {isCompleted ? 'Afgelopen' : match.status === 'in_progress' ? 'Bezig' : 'Gepland'}
-                            </Badge>
-                            {isOwner && (
-                              <Button size="sm" variant="outline" className="h-7 w-7 p-0" onClick={() => handleOpenScoreDialog(match)}>
-                                <Edit className="h-3 w-3" />
-                              </Button>
-                            )}
-                          </div>
+                          {/* Score knop */}
+                          {isOwner && (
+                            <button
+                              onClick={() => handleOpenScoreDialog(match)}
+                              className="absolute flex items-center justify-center gap-1 text-[11px] font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors rounded-full shadow-md z-10"
+                              style={{ width: 54, height: 22, top: ROW_HEIGHT - 11, right: -6 }}
+                              title="Score ingeven"
+                            >
+                              <Edit className="h-2.5 w-2.5" /> Score
+                            </button>
+                          )}
                         </div>
                       );
                     })}
