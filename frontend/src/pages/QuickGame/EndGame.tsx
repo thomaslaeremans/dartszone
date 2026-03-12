@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 export default function EndGame() {
     const location = useLocation();
     const navigate = useNavigate();
-    const { user, refreshUser } = useAuth();
+    const { user, refreshUser, loading: authLoading } = useAuth();
     const hasSaved = useRef(false);
 
     const {
@@ -125,9 +125,17 @@ export default function EndGame() {
     // AUTOSAVE MATCH
     // --------------------------------
 
+    // Wis localStorage zodra de EndGame pagina laadt — match is afgelopen
     useEffect(() => {
+        localStorage.removeItem("quickgame_state");
+    }, []);
+
+    useEffect(() => {
+        // Wacht tot auth geladen is (user kan null zijn tijdens initialisatie)
+        if (authLoading) return;
+        if (hasSaved.current) return;
+
         async function autoSave() {
-            if (hasSaved.current) return;
             hasSaved.current = true;
 
             const payload = {
@@ -159,10 +167,10 @@ export default function EndGame() {
                     ],
                     checkoutDarts: checkoutDarts ?? 3,
                 },
-                players: [
-                    { userId: user?.id ?? null, index: 0 },
-                    { userId: null, index: 1 }
-                ]
+                players: settings.players.map((name: string, index: number) => ({
+                    userId: user?.name && name === user.name ? (user?.id ?? null) : null,
+                    index,
+                }))
             };
 
             console.log('📤 Saving match...', payload);
@@ -170,6 +178,7 @@ export default function EndGame() {
             try {
                 const response = await SaveMatch(payload);
                 console.log("✅ Match saved successfully!", response);
+                localStorage.removeItem("quickgame_state");
                 if (refreshUser) {
                     await refreshUser();
                     console.log("✅ User stats refreshed!");
@@ -181,7 +190,7 @@ export default function EndGame() {
         }
 
         autoSave();
-    }, []);
+    }, [authLoading]);
 
     // --------------------------------
     // UI

@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DartsMatch extends Model
 {
     protected $table = 'matches';
 
     protected $fillable = [
+        'user_id',
         'settings',
         'winner',
         'winner_user_id',
@@ -19,7 +21,6 @@ class DartsMatch extends Model
         'stats',
     ];
 
-    // ← GEBRUIK DEZE SYNTAX VOOR LARAVEL 11/12
     protected $casts = [
         'settings' => 'json',
         'legs_won' => 'json',
@@ -27,6 +28,11 @@ class DartsMatch extends Model
         'legs_history' => 'json',
         'stats' => 'json',
     ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function players(): HasMany
     {

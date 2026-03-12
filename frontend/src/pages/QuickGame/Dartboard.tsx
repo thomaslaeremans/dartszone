@@ -37,7 +37,9 @@ export default function Dartboard() {
                 parsed.settings.bestOf === settings.bestOf &&
                 JSON.stringify(parsed.settings.players) === JSON.stringify(settings.players)
             ) {
-                return parsed;
+                // Alleen herstellen als er al daadwerkelijk iets gespeeld is
+                const hasProgress = parsed.history && parsed.history.length > 0;
+                if (hasProgress) return parsed;
             }
             return null;
         } catch { return null; }

@@ -64,6 +64,7 @@ export default function DashboardLayout() {
                 <button
                   onClick={() => {
                     if (window.confirm("Ben je zeker dat je de game wil verlaten?")) {
+                      localStorage.removeItem("quickgame_state");
                       navigate("/quick-game");
                     }
                   }}

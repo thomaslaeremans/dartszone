@@ -349,6 +349,20 @@ export default function PortraitView({
         score = Math.max(0, Math.min(180, score));
         score = Math.min(score, scores[currentPlayer]);
         if (IMPOSSIBLE_SCORES.includes(score)) score -= 1;
+
+        // Bot checkt uit — geen modal, direct finishLeg met willekeurig aantal darts
+        if (score === scores[currentPlayer] && score > 0) {
+            const dartsUsed = score <= 40 && score % 2 === 0 ? 1 : score <= 110 ? 2 : 3;
+            setTimeout(() => {
+                setInput(String(score));
+                setTimeout(() => {
+                    setInput("");
+                    finishLeg(score, dartsUsed);
+                }, 500);
+            }, 600);
+            return;
+        }
+
         handleQuickScore(score);
     }
 
@@ -356,7 +370,7 @@ export default function PortraitView({
         if (settings.players[currentPlayer] !== "DartBot") return;
         const timer = setTimeout(() => { throwBotScore(); }, 600);
         return () => clearTimeout(timer);
-    }, [currentPlayer]);
+    }, [currentPlayer, scores[currentPlayer]]);
 
     return (
         <div

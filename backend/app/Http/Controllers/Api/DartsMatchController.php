@@ -16,8 +16,9 @@ class DartsMatchController extends Controller
         Log::info('Match store request:', $request->all());
 
         try {
-            // 1. Match opslaan
+            // 1. Match opslaan — koppel direct aan de ingelogde user
             $match = DartsMatch::create([
+                'user_id'        => $request->user()?->id,
                 'settings'       => $request->input('settings'),
                 'winner'         => $request->input('winner'),
                 'legs_won'       => $request->input('legsWon'),
@@ -165,9 +166,7 @@ class DartsMatchController extends Controller
     {
         $userId = $request->user()->id;
 
-        $matches = DartsMatch::whereHas('players', function ($query) use ($userId) {
-            $query->where('user_id', $userId);
-        })
+        $matches = DartsMatch::where('user_id', $userId)
             ->with(['players' => function ($query) {
                 $query->with('user:id,name');
             }])
