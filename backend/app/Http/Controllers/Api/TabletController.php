@@ -9,7 +9,6 @@ use App\Models\KnockoutMatch;
 use App\Models\TabletSession;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
-use App\Services\TournamentMatchService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -70,6 +69,8 @@ class TabletController extends Controller
         $matches = [];
 
         // Groepswedstrijden van gekoppelde groepen
+        $addedMatchIds = [];
+
         $groups = TournamentGroup::where('block_id', $block->id)
             ->with(['matches.player1', 'matches.player2', 'matches.winner'])
             ->get();
@@ -77,6 +78,9 @@ class TabletController extends Controller
         foreach ($groups as $group) {
             foreach ($group->matches as $match) {
                 if (!$match->player1_id || !$match->player2_id) continue;
+                // Als de match individueel aan een ander blok gekoppeld is, sla over
+                if ($match->block_id !== null && $match->block_id !== $block->id) continue;
+                $addedMatchIds[] = $match->id;
                 $matches[] = [
                     'id'               => $match->id,
                     'match_type'       => 'group',
@@ -94,6 +98,32 @@ class TabletController extends Controller
                     'match_number'     => $match->match_number,
                 ];
             }
+        }
+
+        // Individuele groepswedstrijden die direct aan dit blok gekoppeld zijn
+        $individualMatches = GroupMatch::where('block_id', $block->id)
+            ->with(['player1', 'player2', 'winner', 'group'])
+            ->get();
+
+        foreach ($individualMatches as $match) {
+            if (!$match->player1_id || !$match->player2_id) continue;
+            if (in_array($match->id, $addedMatchIds)) continue; // geen duplicaten
+            $matches[] = [
+                'id'               => $match->id,
+                'match_type'       => 'group',
+                'group_name'       => $match->group->name ?? 'Groep',
+                'status'           => $match->status,
+                'player1'          => ['id' => $match->player1->id, 'name' => $match->player1->name],
+                'player2'          => ['id' => $match->player2->id, 'name' => $match->player2->name],
+                'winner'           => $match->winner ? ['id' => $match->winner->id, 'name' => $match->winner->name] : null,
+                'player1_legs_won' => $match->player1_legs_won,
+                'player2_legs_won' => $match->player2_legs_won,
+                'player1_average'  => $match->player1_average,
+                'player2_average'  => $match->player2_average,
+                'legs'             => $match->group->legs ?? 1,
+                'start_score'      => $match->group->start_score ?? 501,
+                'match_number'     => $match->match_number,
+            ];
         }
 
         // Knockout wedstrijden gekoppeld aan dit blok
@@ -157,8 +187,8 @@ class TabletController extends Controller
                 $match = GroupMatch::with(['group', 'player1', 'player2'])
                     ->findOrFail($matchId);
 
-                // Verifieer dat wedstrijd tot blok behoort
-                if ($match->group->block_id !== $session->block_id) {
+                // Verifieer dat wedstrijd tot blok behoort (via groep OF via directe block_id op match)
+                if ($match->group->block_id !== $session->block_id && $match->block_id !== $session->block_id) {
                     return response()->json(['message' => 'Deze wedstrijd behoort niet tot jouw blok.'], 403);
                 }
 
@@ -189,21 +219,6 @@ class TabletController extends Controller
                 ]);
 
                 DB::commit();
-
-                if ($isComplete) {
-                    app(TournamentMatchService::class)->record(
-                        player1ParticipantId: $match->player1_id,
-                        player2ParticipantId: $match->player2_id,
-                        winnerParticipantId: $winnerId ?? null,
-                        player1LegsWon: $validated['player1_legs_won'],
-                        player2LegsWon: $validated['player2_legs_won'],
-                        player1Average: $validated['player1_average'] ?? null,
-                        player2Average: $validated['player2_average'] ?? null,
-                        startScore: $match->group->start_score ?? 501,
-                        matchData: $validated['match_data'] ?? null,
-                    );
-                }
-
                 return response()->json([
                     'message'  => 'Score bijgewerkt',
                     'match'    => $match->fresh(['player1', 'player2', 'winner']),
@@ -248,21 +263,6 @@ class TabletController extends Controller
                 }
 
                 DB::commit();
-
-                if ($isComplete) {
-                    app(TournamentMatchService::class)->record(
-                        player1ParticipantId: $match->player1_id,
-                        player2ParticipantId: $match->player2_id,
-                        winnerParticipantId: $winnerId ?? null,
-                        player1LegsWon: $validated['player1_legs_won'],
-                        player2LegsWon: $validated['player2_legs_won'],
-                        player1Average: $validated['player1_average'] ?? null,
-                        player2Average: $validated['player2_average'] ?? null,
-                        startScore: $match->start_score ?? 501,
-                        matchData: $validated['match_data'] ?? null,
-                    );
-                }
-
                 return response()->json([
                     'message'  => 'Score bijgewerkt',
                     'match'    => $match->fresh(['player1', 'player2', 'winner']),
@@ -290,7 +290,7 @@ class TabletController extends Controller
             if ($validated['match_type'] === 'group') {
                 $match = GroupMatch::with('group')->findOrFail($matchId);
 
-                if ($match->group->block_id !== $session->block_id) {
+                if ($match->group->block_id !== $session->block_id && $match->block_id !== $session->block_id) {
                     return response()->json(['message' => 'Deze wedstrijd behoort niet tot jouw blok.'], 403);
                 }
 

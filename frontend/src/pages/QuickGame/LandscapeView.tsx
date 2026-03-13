@@ -621,7 +621,7 @@ export default function LandscapeView({
                                     Bust
                                 </button>
                             )}
-                            {quickPresets.filter(s => s <= scores[currentPlayer]).map((score) => (
+                            {quickPresets.filter(s => s <= scores[currentPlayer] && scores[currentPlayer] - s !== 1).map((score) => (
                                 <button
                                     key={score}
                                     onClick={() => handleQuickScore(score)}

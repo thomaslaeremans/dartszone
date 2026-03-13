@@ -130,4 +130,11 @@ export const tournamentAPI = {
     });
     return response.data;
   },
+
+  assignGroupMatchBlock: async (tournamentId: number, matchId: number, blockId: number | null) => {
+    const response = await api.patch(`/tournaments/${tournamentId}/group-matches/${matchId}/block`, {
+      block_id: blockId,
+    });
+    return response.data;
+  },
 };

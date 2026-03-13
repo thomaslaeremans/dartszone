@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Users, Trophy, Edit, Swords, TrendingUp } from "lucide-react";
+import { Users, Trophy, Edit, Swords, TrendingUp, Tablet, ChevronDown } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { tournamentAPI } from "@/services/tournamentService";
+import { tabletAdminService } from "@/services/tabletService";
 
 interface Match {
   id: number;
@@ -19,12 +20,20 @@ interface Match {
   player2_legs_won: number;
   player1_average?: number | null;
   player2_average?: number | null;
+  block_id?: number | null;
+}
+
+interface Block {
+  id: number;
+  name: string;
+  has_active_session: boolean;
 }
 
 interface Group {
   id: number;
   name: string;
   legs?: number;
+  block_id?: number | null;
   qualifiers_per_group?: number;
   matches?: Match[];
   group_participants?: Array<{ participant: { id: number; name: string } }>;
@@ -43,7 +52,7 @@ interface Standing {
 }
 
 interface TournamentMatchesProps {
-  tournament: { id: number; groups?: Group[]; group_stage_ended?: boolean };
+  tournament: { id: number; groups?: Group[]; group_stage_ended?: boolean; tablet_scoring?: boolean };
   isOwner?: boolean;
   onUpdate?: () => void;
 }
@@ -67,6 +76,40 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
   const [isSaving, setIsSaving] = useState(false);
   const [showEndGroupStageDialog, setShowEndGroupStageDialog] = useState(false);
   const [isEndingGroupStage, setIsEndingGroupStage] = useState(false);
+
+  // Block assignment
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  const [blockDropdownMatchId, setBlockDropdownMatchId] = useState<number | null>(null);
+  const [localBlockIds, setLocalBlockIds] = useState<Record<number, number | null>>({});
+
+  const showTabletAssign = isOwner && tournament.tablet_scoring;
+
+  useEffect(() => {
+    if (!showTabletAssign) return;
+    tabletAdminService.getBlocks(tournament.id)
+      .then(data => setBlocks(data.blocks))
+      .catch(() => {});
+  }, [tournament.id, showTabletAssign]);
+
+  useEffect(() => {
+    if (!blockDropdownMatchId) return;
+    const close = () => setBlockDropdownMatchId(null);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [blockDropdownMatchId]);
+
+  const handleAssignBlock = async (match: Match, blockId: number | null) => {
+    setLocalBlockIds(prev => ({ ...prev, [match.id]: blockId }));
+    setBlockDropdownMatchId(null);
+    try {
+      await tournamentAPI.assignGroupMatchBlock(tournament.id, match.id, blockId);
+      toast({ title: blockId ? "Blok toegewezen!" : "Blok verwijderd" });
+      onUpdate?.();
+    } catch {
+      setLocalBlockIds(prev => ({ ...prev, [match.id]: match.block_id ?? null }));
+      toast({ title: "Fout bij toewijzen", variant: "destructive" });
+    }
+  };
 
   const allMatchesCompleted = tournament.groups?.every(g =>
     g.matches?.filter(m => m.player1 && m.player2).every(m => m.status === 'completed')
@@ -264,8 +307,75 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
                       const p1Loser = isCompleted && !p1Won;
                       const p2Loser = isCompleted && !p2Won;
 
+                      const rawBlockId = match.id in localBlockIds
+                        ? localBlockIds[match.id]
+                        : (match.block_id ?? group.block_id ?? null);
+                      const assignedBlock = blocks.find(b => b.id === rawBlockId);
+                      const isDropdownOpen = blockDropdownMatchId === match.id;
+                      const blockDisabled = isInProgress || isCompleted;
+
                       return (
                         <div key={match.id} className="relative">
+
+                          {/* Block badge */}
+                          {showTabletAssign && (
+                            <div
+                              className="flex items-center justify-between"
+                              style={{ marginBottom: 5, height: 22 }}
+                              onMouseDown={e => e.stopPropagation()}
+                            >
+                              <div className="relative" onMouseDown={e => e.stopPropagation()}>
+                                <button
+                                  onClick={() => !blockDisabled && setBlockDropdownMatchId(isDropdownOpen ? null : match.id)}
+                                  disabled={blockDisabled}
+                                  className={`flex items-center gap-1.5 h-[22px] px-2 rounded-lg text-[11px] font-medium transition-colors border ${blockDisabled ? 'opacity-40 cursor-not-allowed bg-transparent border-dashed border-muted-foreground/30 text-muted-foreground' : assignedBlock ? 'bg-background border-border text-foreground hover:border-red-500' : 'bg-transparent border-dashed border-muted-foreground/30 text-muted-foreground hover:border-muted-foreground/60'}`}
+                                >
+                                  <Tablet className="w-2.5 h-2.5 shrink-0" />
+                                  <span className="truncate max-w-[120px]">
+                                    {assignedBlock ? assignedBlock.name : 'Geen blok'}
+                                  </span>
+                                  {!blockDisabled && <ChevronDown className="w-2.5 h-2.5 shrink-0 opacity-60 ml-auto" />}
+                                </button>
+                                {isDropdownOpen && !blockDisabled && (
+                                  <div
+                                    className="absolute top-[26px] left-0 z-50 bg-background border border-border rounded-xl shadow-xl py-1 overflow-hidden"
+                                    style={{ minWidth: 160 }}
+                                    onMouseDown={e => e.stopPropagation()}
+                                  >
+                                    <button
+                                      onClick={() => handleAssignBlock(match, null)}
+                                      className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs text-left transition-colors hover:bg-muted ${!rawBlockId ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}
+                                    >
+                                      <span className="w-2 h-2 rounded-full bg-muted-foreground/20 shrink-0" />
+                                      Geen blok
+                                    </button>
+                                    {blocks.length > 0 && <div className="h-px bg-border mx-2 my-1" />}
+                                    {blocks.map(block => (
+                                      <button
+                                        key={block.id}
+                                        onClick={() => handleAssignBlock(match, block.id)}
+                                        className={`w-full flex items-center gap-2.5 px-3 py-1.5 text-xs text-left transition-colors hover:bg-muted ${rawBlockId === block.id ? 'text-foreground font-semibold' : 'text-foreground/80'}`}
+                                      >
+                                        <span className={`w-2 h-2 rounded-full shrink-0 ${block.has_active_session ? 'bg-green-500' : 'bg-muted-foreground/25'}`} />
+                                        {block.name}
+                                        {rawBlockId === block.id && <span className="ml-auto text-red-500">✓</span>}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                              {isOwner && (
+                                <button
+                                  onClick={() => handleOpenScoreDialog(match)}
+                                  className="flex items-center justify-center gap-1 text-[11px] font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors rounded-full shadow-md"
+                                  style={{ width: 54, height: 22 }}
+                                >
+                                  <Edit className="h-2.5 w-2.5" /> Score
+                                </button>
+                              )}
+                            </div>
+                          )}
+
                           <div
                             className="w-full rounded-2xl overflow-hidden bg-border dark:bg-zinc-700"
                             style={{
@@ -347,8 +457,8 @@ export default function TournamentMatches({ tournament, isOwner = false, onUpdat
                             </div>
                           </div>
 
-                          {/* Score knop */}
-                          {isOwner && (
+                          {/* Score knop — alleen tonen als tablet scoring uit staat */}
+                          {!showTabletAssign && isOwner && (
                             <button
                               onClick={() => handleOpenScoreDialog(match)}
                               className="absolute flex items-center justify-center gap-1 text-[11px] font-semibold bg-red-600 hover:bg-red-700 text-white transition-colors rounded-full shadow-md z-10"

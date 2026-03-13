@@ -63,6 +63,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/tournaments/{id}/knockout-round/{round}', [TournamentController::class, 'updateKnockoutRound']);
     Route::get('/tournaments/{id}/matches/{matchId}', [TournamentController::class, 'getMatchDetail']);
     Route::post('/tournaments/{id}/end-group-stage', [TournamentController::class, 'endGroupStage']);
+    Route::patch('/tournaments/{id}/matches/{matchId}/block', [TournamentController::class, 'assignMatchBlock']);
+    Route::patch('/tournaments/{id}/group-matches/{matchId}/block', [TournamentController::class, 'assignGroupMatchBlock']);
 
     // Tablet blok-beheer (admin)
     Route::get('/tournaments/{id}/blocks', [TabletController::class, 'getBlocks']);
@@ -73,7 +75,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/blocks/{id}/link-knockout-rounds', [TabletController::class, 'linkKnockoutRounds']);
     Route::post('/tournament-groups/{id}/link-block', [TabletController::class, 'linkGroupToBlock']);
     Route::delete('/tablet-sessions/{id}', [TabletController::class, 'forceDisconnect']);
-    Route::patch('/tournaments/{id}/matches/{matchId}/block', [TournamentController::class, 'assignMatchBlock']);
 
     // Participant routes
     Route::post('/tournaments/{id}/participants', [TournamentController::class, 'addParticipant']);

@@ -12,6 +12,7 @@ class GroupMatch extends Model
         'player1_id',
         'player2_id',
         'match_number',
+        'block_id',
         'status',
         'winner_id',
         'player1_legs_won',
@@ -45,5 +46,10 @@ class GroupMatch extends Model
     public function winner(): BelongsTo
     {
         return $this->belongsTo(TournamentParticipant::class, 'winner_id');
+    }
+
+    public function block(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Block::class);
     }
 }

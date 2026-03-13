@@ -428,14 +428,6 @@ export default function PortraitView({
                         <div className={`text-7xl font-black font-mono tracking-widest ${inputError ? "text-red-400" : "text-white"}`}>
                             {input}
                         </div>
-                        {(() => {
-                            const remaining = Number(input);
-                            const thrown = scores[currentPlayer] - remaining;
-                            if (!isNaN(remaining) && remaining >= 0 && remaining < scores[currentPlayer] && thrown > 0 && thrown <= 180 && !IMPOSSIBLE_SCORES.includes(thrown)) {
-                                return <div className="text-center text-xs text-white/40 mt-1">= {thrown} gegooid</div>;
-                            }
-                            return null;
-                        })()}
                     </div>
                 </div>
             )}
@@ -613,7 +605,7 @@ export default function PortraitView({
                         </button>
                     )}
                     {[45, 57, 60, 85, 100, 140, 180]
-                        .filter(score => score <= scores[currentPlayer])
+                        .filter(score => score <= scores[currentPlayer] && scores[currentPlayer] - score !== 1)
                         .map((score) => (
                             <button
                                 key={score}
