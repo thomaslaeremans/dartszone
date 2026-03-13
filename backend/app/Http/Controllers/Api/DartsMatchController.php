@@ -164,13 +164,19 @@ class DartsMatchController extends Controller
 
     public function index(Request $request)
     {
-        $userId = $request->user()->id;
+        $userId  = $request->user()->id;
+        $perPage = (int) $request->query('per_page', 10);
+        $page    = (int) $request->query('page', 1);
 
-        $matches = DartsMatch::where('user_id', $userId)
+        $query = DartsMatch::where('user_id', $userId)
             ->with(['players' => function ($query) {
                 $query->with('user:id,name');
             }])
-            ->orderBy('created_at', 'desc')
+            ->orderBy('created_at', 'desc');
+
+        $total    = $query->count();
+        $matches  = $query->skip(($page - 1) * $perPage)
+            ->take($perPage)
             ->get()
             ->map(function ($match) use ($userId) {
                 $match->user_won = $match->winner_user_id === $userId;
@@ -178,7 +184,11 @@ class DartsMatchController extends Controller
             });
 
         return response()->json([
-            'matches' => $matches
+            'matches'  => $matches,
+            'total'    => $total,
+            'page'     => $page,
+            'per_page' => $perPage,
+            'has_more' => ($page * $perPage) < $total,
         ]);
     }
 

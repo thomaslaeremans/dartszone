@@ -7,12 +7,11 @@ return new class extends Migration
 {
     public function up()
     {
-        DB::statement("ALTER TABLE challenges ALTER COLUMN status TYPE VARCHAR(255)");
-        DB::statement("ALTER TABLE challenges ALTER COLUMN status SET DEFAULT 'pending'");
+        DB::statement("ALTER TABLE challenges MODIFY COLUMN status VARCHAR(255) NOT NULL DEFAULT 'pending'");
     }
 
     public function down()
     {
-        // nothing to revert
+        DB::statement("ALTER TABLE challenges MODIFY COLUMN status ENUM('pending','accepted','declined','cancelled','completed') NOT NULL DEFAULT 'pending'");
     }
 };

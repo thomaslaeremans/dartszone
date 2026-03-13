@@ -12,8 +12,8 @@ use App\Models\TournamentGroup;
 use App\Models\TournamentGroupParticipant;
 use App\Models\GroupMatch;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
 use App\Models\KnockoutMatch;
+use App\Services\TournamentMatchService;
 
 class TournamentController extends Controller
 {
@@ -656,6 +656,19 @@ class TournamentController extends Controller
                 'played_at'        => now(),
             ]);
             $this->promoteWinnerToNextRound($match, $tournament);
+
+            app(TournamentMatchService::class)->record(
+                player1ParticipantId: $match->player1_id,
+                player2ParticipantId: $match->player2_id,
+                winnerParticipantId: $match->$winnerId ?? null,
+                player1LegsWon: $validated['player1_legs_won'],
+                player2LegsWon: $validated['player2_legs_won'],
+                player1Average: $validated['player1_average'] ?? null,
+                player2Average: $validated['player2_average'] ?? null,
+                startScore: $match->start_score ?? 501,
+                matchData: null,
+            );
+
             return response()->json(['message' => 'Score bijgewerkt', 'match' => $match->load(['player1', 'player2', 'winner'])]);
         } else {
             $match = GroupMatch::where('id', $matchId)
@@ -668,6 +681,19 @@ class TournamentController extends Controller
                 'status'           => 'completed',
                 'played_at'        => now(),
             ]);
+
+            app(TournamentMatchService::class)->record(
+                player1ParticipantId: $match->player1_id,
+                player2ParticipantId: $match->player2_id,
+                winnerParticipantId: $match->$winnerId ?? null,
+                player1LegsWon: $validated['player1_legs_won'],
+                player2LegsWon: $validated['player2_legs_won'],
+                player1Average: $validated['player1_average'] ?? null,
+                player2Average: $validated['player2_average'] ?? null,
+                startScore: 501,
+                matchData: null,
+            );
+
             return response()->json(['message' => 'Score bijgewerkt', 'match' => $match->load(['player1', 'player2', 'winner'])]);
         }
     }
@@ -1116,20 +1142,5 @@ class TournamentController extends Controller
         }
 
         return $matchesCreated;
-    }
-
-    public function assignMatchBlock(Request $request, $id, $matchId)
-    {
-        $tournament = Tournament::findOrFail($id);
-
-        if ($tournament->user_id !== Auth::id()) {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
-
-
-        $match = KnockoutMatch::where('tournament_id', $id)->findOrFail($matchId);
-        $match->update(['block_id' => $request->input('block_id')]);
-
-        return response()->json(['success' => true, 'block_id' => $match->block_id]);
     }
 }

@@ -12,28 +12,53 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
-import { Target } from 'lucide-react';
+import { Target, Loader2 } from 'lucide-react';
 
-export default function RecentGames() {
+interface RecentGamesProps {
+    limit?: number; // undefined = paginatie met load more
+}
+
+export default function RecentGames({ limit }: RecentGamesProps) {
     const [matches, setMatches] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
+    const [page, setPage] = useState(1);
     const { user } = useAuth();
     const navigate = useNavigate();
+
+    const perPage = limit ?? 10;
 
     useEffect(() => {
         async function fetchMatches() {
             try {
-                const data = await matchAPI.getUserMatches();
-                setMatches(data.matches.slice(0, 5));
+                const data = await matchAPI.getUserMatches(1, limit ?? perPage);
+                setMatches(data.matches);
+                setHasMore(!limit && data.has_more);
+                setPage(1);
             } catch (error) {
                 console.error('Error:', error);
             } finally {
                 setLoading(false);
             }
         }
-
         fetchMatches();
-    }, []);
+    }, [limit]);
+
+    async function loadMore() {
+        setLoadingMore(true);
+        try {
+            const nextPage = page + 1;
+            const data = await matchAPI.getUserMatches(nextPage, perPage);
+            setMatches(prev => [...prev, ...data.matches]);
+            setHasMore(data.has_more);
+            setPage(nextPage);
+        } catch (error) {
+            console.error('Error:', error);
+        } finally {
+            setLoadingMore(false);
+        }
+    }
 
     if (loading) {
         return <p className="text-center py-8">Laden...</p>;
@@ -167,6 +192,24 @@ export default function RecentGames() {
                     </TableBody>
                 </Table>
             </div>
+
+            {limit ? (
+                <div className="flex justify-end mt-1">
+                    <Button variant="ghost" size="sm" className="text-red-700 font-bold hover:text-red-700" onClick={() => navigate('/statistics')}>
+                        Alle matchen bekijken →
+                    </Button>
+                </div>
+            ) : hasMore && (
+                <div className="flex justify-center mt-4">
+                    <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
+                        {loadingMore ? (
+                            <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Laden...</>
+                        ) : (
+                            'Meer laden'
+                        )}
+                    </Button>
+                </div>
+            )}
         </>
     );
 }

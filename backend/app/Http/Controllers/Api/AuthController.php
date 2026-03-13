@@ -56,10 +56,16 @@ class AuthController extends Controller
         ]);
 
         // Send verification email via Mailtrap API (werkt ook op Railway)
-        $this->sendVerificationEmail($user);
+        // $this->sendVerificationEmail($user);
+
+        $user->load('stats', 'profile');
+        $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
-            'message' => 'Registratie succesvol. Controleer je e-mail om je account te activeren.',
+            'message' => 'Registratie succesvol.',
+            'user' => $user,
+            'token' => $token,
+            'token_type' => 'Bearer',
         ], 201);
     }
 

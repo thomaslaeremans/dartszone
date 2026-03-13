@@ -9,6 +9,7 @@ use App\Models\KnockoutMatch;
 use App\Models\TabletSession;
 use App\Models\Tournament;
 use App\Models\TournamentGroup;
+use App\Services\TournamentMatchService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -188,6 +189,21 @@ class TabletController extends Controller
                 ]);
 
                 DB::commit();
+
+                if ($isComplete) {
+                    app(TournamentMatchService::class)->record(
+                        player1ParticipantId: $match->player1_id,
+                        player2ParticipantId: $match->player2_id,
+                        winnerParticipantId: $winnerId ?? null,
+                        player1LegsWon: $validated['player1_legs_won'],
+                        player2LegsWon: $validated['player2_legs_won'],
+                        player1Average: $validated['player1_average'] ?? null,
+                        player2Average: $validated['player2_average'] ?? null,
+                        startScore: $match->group->start_score ?? 501,
+                        matchData: $validated['match_data'] ?? null,
+                    );
+                }
+
                 return response()->json([
                     'message'  => 'Score bijgewerkt',
                     'match'    => $match->fresh(['player1', 'player2', 'winner']),
@@ -232,6 +248,21 @@ class TabletController extends Controller
                 }
 
                 DB::commit();
+
+                if ($isComplete) {
+                    app(TournamentMatchService::class)->record(
+                        player1ParticipantId: $match->player1_id,
+                        player2ParticipantId: $match->player2_id,
+                        winnerParticipantId: $winnerId ?? null,
+                        player1LegsWon: $validated['player1_legs_won'],
+                        player2LegsWon: $validated['player2_legs_won'],
+                        player1Average: $validated['player1_average'] ?? null,
+                        player2Average: $validated['player2_average'] ?? null,
+                        startScore: $match->start_score ?? 501,
+                        matchData: $validated['match_data'] ?? null,
+                    );
+                }
+
                 return response()->json([
                     'message'  => 'Score bijgewerkt',
                     'match'    => $match->fresh(['player1', 'player2', 'winner']),

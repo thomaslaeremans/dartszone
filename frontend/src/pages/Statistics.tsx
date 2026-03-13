@@ -129,7 +129,7 @@ export default function Statistics() {
             <BarChart2 className="w-4 h-4" /> Statistieken
           </TabsTrigger>
           <TabsTrigger value="recentGames" className="gap-2">
-            <History className="w-4 h-4" /> Recent Gespeeld
+            <History className="w-4 h-4" /> Gespeelde Wedstrijden
           </TabsTrigger>
         </TabsList>
 

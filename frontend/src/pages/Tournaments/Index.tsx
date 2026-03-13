@@ -71,7 +71,7 @@ export default function TournamentsIndex() {
 
                                     {/* Linker kolom — datum + status + gender */}
                                     <div className={`flex flex-col items-center justify-center w-32 shrink-0 px-2 py-3 gap-2 text-center rounded-l bg-red-50 dark:bg-red-950`}>
-                                        <span className="text-xs font-semibold uppercase tracking-wide">{isToday(tournament.start_date) ? "VDG" : monthShort}</span>
+                                        <span className="text-xs font-semibold uppercase tracking-wide">{monthShort}</span>
                                         <span className="text-3xl font-bold leading-none">{day}</span>
                                         <Badge variant="outline" className="text-xs font-bold uppercase mt-1 rounded-xl">
                                             {tournament.status === "upcoming" && tournament.start_time.slice(0, 5)}

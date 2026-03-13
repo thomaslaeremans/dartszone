@@ -107,7 +107,7 @@ export default function Register() {
                     <FormLabel>Naam</FormLabel>
                     <FormControl>
                       <Input 
-                        placeholder="Thomas" 
+                        placeholder="Jouw naam" 
                         disabled={loading}
                         {...field} 
                       />

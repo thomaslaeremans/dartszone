@@ -61,7 +61,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     localStorage.setItem('token', response.token);
     axios.defaults.headers.common['Authorization'] = `Bearer ${response.token}`;
-
     setUser(response.user);
   };
 

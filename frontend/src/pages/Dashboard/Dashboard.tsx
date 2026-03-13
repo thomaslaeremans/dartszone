@@ -3,6 +3,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trophy, Target, TrendingUp, Award, History } from 'lucide-react';
 import RecentGames from "./RecentGames";
+import UpcomingTournaments from "./UpcomingTournaments";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
@@ -105,8 +106,8 @@ export default function Dashboard() {
           </Select>
         </div>
 
-        <TabsContent value="recentGames"><RecentGames /></TabsContent>
-        <TabsContent value="tournaments">Opkomende tornooien</TabsContent>
+        <TabsContent value="recentGames"><RecentGames limit={5} /></TabsContent>
+        <TabsContent value="tournaments"><UpcomingTournaments /></TabsContent>
       </Tabs>
       <div className="flex flex-col gap-4 lg:flex-row">
       <div className="p-6 bg-red-200 dark:bg-red-950 rounded-xl w-full lg:w-2/3">

@@ -64,8 +64,10 @@ export const matchAPI = {
     return response.data;
   },
   
-  getUserMatches: async (): Promise<{ matches: Match[] }> => {
-    const response = await api.get<{ matches: Match[] }>('/matches');
+  getUserMatches: async (page = 1, perPage = 10): Promise<{ matches: Match[]; total: number; has_more: boolean }> => {
+    const response = await api.get<{ matches: Match[]; total: number; has_more: boolean }>('/matches', {
+      params: { page, per_page: perPage },
+    });
     return response.data;
   },
 
